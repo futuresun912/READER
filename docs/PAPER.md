@@ -1,6 +1,6 @@
 # READER at the feature budget in Table 2
 
-[Paper](https://doi.org/10.1587/transinf.2017EDP7184) · [Benchmark function](benchmark_paper.m) · [Algorithm checks](CLAIMS.md) · [Feature selection experiments](BENCHMARKS.md)
+[Paper](https://doi.org/10.1587/transinf.2017EDP7184) · [Benchmark function](../benchmarks/benchmark_paper.m) · [Algorithm checks](CLAIMS.md) · [Feature selection experiments](BENCHMARKS.md)
 
 The study uses all six published datasets, three labeled fractions and 60% of the original features. All three fractions are reported for each dataset. It compares the same READER ranking with two prediction rules. The fixed classifier scores the selected features without classifier tuning. The calibrated classifier measures the full prediction pipeline.
 
@@ -44,16 +44,17 @@ Both predictors use the same labeled examples and the same selected columns with
 ## Evaluation
 
 1. Shuffle groups of identical feature rows with seed 42527 and assign them round-robin to five folds. Keep the same test groups at all three labeled fractions. With seed plus fold index, shuffle the remaining groups and label the first 10%, 30% or 50%, rounded to the nearest group. Use the rest as unlabeled training inputs.
-2. Rank with the [two-update ridge preset](private/reader_preset.m). Use the first 60% of features, rounded to the nearest column. The fixed ranking policy uses the historical heat width √2. The paper used width 1 and a parameter search. Test inputs do not enter either graph, model selection or fitting.
-3. Both predictors use [native binary relevance](func/BR.m) with linear squared-hinge SVMs and a regularized bias. The paper used LIBLINEAR. The fixed classifier uses equal class weights, C = 1 and a zero cutoff. It uses the selected raw columns.
-4. [READER_fit](READER_fit.m) reserves one quarter of labeled groups for inner validation. It re-estimates the ranking on the remaining training data and compares eight linear SVM configurations, score cutoffs and optional filling of empty predictions. It maximizes the average of the two F1 metrics on validation rows and refits on all training data. No extra labeled rows, Optuna proposals or ranking search are used. [READER_predict](READER_predict.m) receives only the selected columns.
-5. [Evaluation](eval/Evaluation.m) includes every label in Macro-F1, assigning zero when the denominator is zero. Micro-F1 pools counts within a fold. Neither test score enters candidate selection.
+2. Rank with the [two-update ridge preset](../internal/reader_preset.m). Use the first 60% of features, rounded to the nearest column. The fixed ranking policy uses the historical heat width √2. The paper used width 1 and a parameter search. Test inputs do not enter either graph, model selection or fitting.
+3. Both predictors use [native binary relevance](../func/BR.m) with linear squared-hinge SVMs and a regularized bias. The paper used LIBLINEAR. The fixed classifier uses equal class weights, C = 1 and a zero cutoff. It uses the selected raw columns.
+4. [READER_fit](../READER_fit.m) reserves one quarter of labeled groups for inner validation. It re-estimates the ranking on the remaining training data and compares eight linear SVM configurations, score cutoffs and optional filling of empty predictions. It maximizes the average of the two F1 metrics on validation rows and refits on all training data. No extra labeled rows, Optuna proposals or ranking search are used. [READER_predict](../READER_predict.m) receives only the selected columns.
+5. [Evaluation](../eval/Evaluation.m) includes every label in Macro-F1, assigning zero when the denominator is zero. Micro-F1 pools counts within a fold. Neither test score enters candidate selection.
 
 ## Reproduction
 
 Use GNU Octave 9.4 with one OpenBLAS thread to reproduce the seeded runs. MATLAB and Octave can produce different permutations. Run the example from the repository root. The result includes fold indices, selected columns, inner split, predictions and test labels. In each `metrics` matrix the rows are Macro-F1 and Micro-F1 and the columns are fixed and calibrated.
 
 ```matlab
+setup_READER
 s = benchmark_paper('data/enron.mat');
 for k = 1:size(s,1)
     disp(s(k,1).rate)
@@ -88,13 +89,14 @@ save(fullfile('data','tmc2007.mat'),'data','target','-v7')
 
 ## Mirflickr reconstruction
 
-Download the [Toronto MIRFlickr archive](https://www.cs.toronto.edu/~nitish/multimodal/flickr_data.tar.gz) from [Srivastava and Salakhutdinov](https://www.cs.toronto.edu/~nitish/multimodal/index.html). The [converter](prepare_mirflickr.py) requires Python 3.9 or later, NumPy and SciPy. It accepts the archive or an extracted directory containing `labels.npy` and `image/labelled`. It checks the numeric arrays against fixed digests and creates a new MAT file.
+Download the [Toronto MIRFlickr archive](https://www.cs.toronto.edu/~nitish/multimodal/flickr_data.tar.gz) from [Srivastava and Salakhutdinov](https://www.cs.toronto.edu/~nitish/multimodal/index.html). The [converter](../scripts/prepare_mirflickr.py) requires Python 3.9 or later, NumPy and SciPy. It accepts the archive or an extracted directory containing `labels.npy` and `image/labelled`. It checks the numeric arrays against fixed digests and creates a new MAT file.
 
 ```sh
-python3 prepare_mirflickr.py /path/to/flickr_data.tar.gz data/mirflickr.mat
+python3 scripts/prepare_mirflickr.py /path/to/flickr_data.tar.gz data/mirflickr.mat
 ```
 
 ```matlab
+setup_READER
 study = benchmark_paper('data/mirflickr.mat');
 ```
 

@@ -12,6 +12,7 @@ function [idF,stats] = READERalg1(Xw,X,Y,opts)
 %   The requested number of directions must fit the numerical rank of E.
 %   The generalized eigenproblem is larger than the systems in READER.
 
+scope = setup_READER('core'); %#ok<NASGU>
 if nargin < 4, opts = struct(); end
 [Xw,X,Y,o] = reader_options(Xw,X,Y,opts);
 [N,m] = size(Xw);

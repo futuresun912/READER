@@ -8,7 +8,7 @@ function study = benchmark_ranking(file,folds,seed,rate,budget,withAuto)
 %   Micro-F1. Every arm uses unweighted linear binary relevance at cutoff 0.
 %   Set withAuto=true to also record the training-only choice, its inner
 %   F1 values and the chosen column of .metrics in .autoIndex.
-if nargin<1, file = fullfile(fileparts(mfilename('fullpath')),'data','enron.mat'); end
+if nargin<1, file = fullfile(fileparts(fileparts(mfilename('fullpath'))),'data','enron.mat'); end
 if nargin<2, folds = 1:5; end
 if nargin<3, seed = 61937; end
 if nargin<4, rate = .30; end
@@ -22,7 +22,7 @@ validateattributes(seed,{'numeric'},{'scalar','real','integer','>=',0,'<=',2^32-
 saved = path;
 state = rng;
 restore = onCleanup(@() restoreSession(saved,state)); %#ok<NASGU>
-root = fileparts(mfilename('fullpath'));
+root = fileparts(fileparts(mfilename('fullpath')));
 addpath(fullfile(root,'func'),fullfile(root,'eval'));
 [data,labels,splits] = reader_folds(file,seed,folds,rate);
 d = size(data,2);

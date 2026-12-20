@@ -44,7 +44,7 @@ cwd = pwd;
 savedPath = path;
 savedRng = rng;
 cleanup = onCleanup(@() restoreSession(cwd,savedPath,savedRng)); %#ok<NASGU>
-root = fileparts(mfilename('fullpath'));
+root = fileparts(fileparts(mfilename('fullpath')));
 [data,target,splits] = reader_folds(file,opts.seed,opts.fold,opts.rate);
 original = '';
 if ~isempty(opts.originalFolder)

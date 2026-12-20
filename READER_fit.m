@@ -15,6 +15,7 @@ function [model,report] = READER_fit(X,Y,U,opts)
 %   By default READER_select determines one order for every budget.
 %   Classifier calibration cannot change this order. With search or automatic scaling,
 %   the ranking objective uses raw columns, unweighted SVMs and cutoff 0.
+scope = setup_READER('core'); %#ok<NASGU>
 if nargin<4, opts = struct(); end
 if nargin<3, U = []; end
 opts = fitOptions(opts);
@@ -26,10 +27,6 @@ if isfield(opts,'numFeatures')
         {'scalar','real','integer','positive','<=',size(X,2)},mfilename,'numFeatures');
     m = double(opts.numFeatures);
 end
-previousPath = path;
-root = fileparts(mfilename('fullpath'));
-restore = onCleanup(@() path(previousPath)); %#ok<NASGU>
-addpath(fullfile(root,'func'),fullfile(root,'eval'));
 
 [train,val,keep] = reader_holdout(X,U,opts.seed);
 A = X(train,:);

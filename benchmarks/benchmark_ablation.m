@@ -6,7 +6,7 @@ function study = benchmark_ablation(file,folds,seed)
 %   has Macro-F1 and Micro-F1 in rows and the methods in names in columns.
 %   The noise arms rotate 20% of training label sets for ranking only.
 %   Every BR fit uses exactly the same unmodified training labels.
-root = fileparts(mfilename('fullpath'));
+root = fileparts(fileparts(mfilename('fullpath')));
 if nargin<1, file = fullfile(root,'data','enron.mat'); end
 if nargin<2, folds = 1; end
 if nargin<3, seed = 30817; end

@@ -58,7 +58,7 @@ config = struct('alpha',row(1),'beta',row(2),'gamma',row(3), ...
 end
 
 function row = propose(seed,scores)
-script = fullfile(fileparts(fileparts(mfilename('fullpath'))),'reader_suggest.py');
+script = fullfile(fileparts(fileparts(mfilename('fullpath'))),'scripts','reader_suggest.py');
 if ispc
     command = ['python "' script '" '];
 else
@@ -70,7 +70,7 @@ end
 row = sscanf(output,'%f').';
 if status~=0 || numel(row)~=6 || ~all(isfinite(row)) || ...
         ~ismember(row(5),1:3) || ~ismember(row(6),1:3)
-    error('READER:Optuna','Check the Python interpreter and Optuna installation. See BENCHMARKS.md.');
+    error('READER:Optuna','Check the Python interpreter and Optuna installation. See docs/BENCHMARKS.md.');
 end
 budget = [2 4 8];
 row(6) = budget(row(6));

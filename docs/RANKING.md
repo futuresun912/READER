@@ -1,6 +1,6 @@
 # Feature ranking and stability
 
-[Usage](README.md) · [Paper comparison and datasets](PAPER.md) · [Benchmark](benchmark_ranking.m)
+[Usage](../README.md) · [Paper comparison and datasets](PAPER.md) · [Benchmark](../benchmarks/benchmark_ranking.m)
 
 Increasing the ridge penalty at initialization improved both mean F1 scores on four of six datasets in this comparison. It reduced both scores on Mirflickr. The default remains **0.1**. Use 1 as a candidate when tuning on training data.
 
@@ -23,7 +23,7 @@ Mean Jaccard changed from 0.6327 to 0.6233. The chance-adjusted Kuncheva index c
 
 ## What changes
 
-The [ridge start](reader_proxy.m) multiplies the squared Frobenius norm of the labeled input matrix by `ridgeScale` and divides by the smaller matrix dimension. This gives the penalty in the primal or dual ridge system. It changes the initial W only. Algorithm 2, both graphs, the two updates and ranking by row norm are unchanged. The retained count is independent of the ridge penalty.
+The [ridge start](../internal/reader_proxy.m) multiplies the squared Frobenius norm of the labeled input matrix by `ridgeScale` and divides by the smaller matrix dimension. This gives the penalty in the primal or dual ridge system. It changes the initial W only. Algorithm 2, both graphs, the two updates and ranking by row norm are unchanged. The retained count is independent of the ridge penalty.
 
 ```matlab
 order = READER_select(X,Y,U,2017,1);
@@ -40,6 +40,7 @@ The automatic option holds out one quarter of the labeled training groups and al
 Use GNU Octave 9.4 with a single BLAS thread and [the six input files](PAPER.md#reproduction). Seed 61937 creates five folds of distinct feature groups. The experiment labels 30% of each training fold and keeps 60% of columns. Fold i uses seed 61937 + i for labeled groups and that seed plus 0, 1000 and 2000 for the random subsets. The alternative scale was fixed before scoring these folds following exploratory runs on familiar datasets. This is a new partition of those corpora. It provides no independent external validation.
 
 ```matlab
+setup_READER
 study = benchmark_ranking('data/enron.mat');
 means = mean(cat(3,study.metrics),3);  % F1 rows, five prediction rules
 
