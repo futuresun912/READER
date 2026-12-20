@@ -13,8 +13,10 @@ function [idF,stats] = READER(Xw,X,Y,opts)
 %   [order,stats] also returns W,V, scores, objective, status and iterations.
 %   Set checkpoints to increasing step numbers to retain feature orders.
 %   Optional stopFcn(order,it) returns true to stop at a nonterminal checkpoint.
-%   The relaxed objective can shrink toward zero. Use training-side
-%   validation to choose the ranking budget. See READER_fit and README.
+%   'converged' means the objective change met epsIt. With gamma > 0,
+%   W = V = 0 minimizes the relaxed objective. stats.relaxedGap reports
+%   the final objective minus this minimum, or [] for fixed labels.
+%   See CLAIMS.md for the difference from the constrained problem.
 if nargin<4, opts = struct(); end
 [Xw,X,Y,o] = reader_options(Xw,X,Y,opts);
 solve = reader_prepare(Xw,X,Y,o);
