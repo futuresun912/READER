@@ -66,8 +66,10 @@ rng(double(opts.seed),'twister');
 part = zeros(ng,1);
 part(randperm(ng)) = mod(0:ng-1,5)+1;
 m = max(1,round(double(opts.dim)*size(data,2)));
-results = struct([]);
-for fold = double(opts.fold(:).')
+folds = double(opts.fold(:).');
+records = cell(1,numel(folds));
+for i = 1:numel(folds)
+    fold = folds(i);
     seed = double(opts.seed)+fold;
     rng(seed,'twister');
     trainGroups = find(part~=fold);
@@ -81,7 +83,6 @@ for fold = double(opts.fold(:).')
     Xw = [X;U];
     Y = target(:,labeled);
     Xt = data(test,:);
-    methods = struct([]);
     o = struct('seed',seed,'alpha',1,'beta',0.1,'gamma',10,'p',5, ...
         'k',0.1,'maxIt',100,'epsIt',1e-3);
     if ~isempty(original)
@@ -95,12 +96,13 @@ for fold = double(opts.fold(:).')
         rankingTime = toc(clock);
         cd(root);
         clear READER
-        methods = control('original',ranked,m,X,Y,Xt,rankingTime,NaN);
+        legacy = control('original',ranked,m,X,Y,Xt,rankingTime,NaN);
     end
     assert(strcmp(which('READER'),fullfile(root,'READER.m')));
     clock = tic;
     [ranked,s] = READER(Xw,X,Y,o);
-    methods(end+1) = control('current',ranked,m,X,Y,Xt,toc(clock),s.iterations);
+    methods = control('current',ranked,m,X,Y,Xt,toc(clock),s.iterations);
+    if ~isempty(original), methods = [legacy methods]; end
     o.init = 'ridge';
     o.k = 0.5;
     o.maxIt = 2;
@@ -132,10 +134,11 @@ for fold = double(opts.fold(:).')
         fprintf('Fold %d  %-12s  MacroF1 %.6f  MicroF1 %.6f\n', ...
             fold,methods(j).name,metrics(1),metrics(2));
     end
-    results(end+1) = struct('fold',fold,'seed',seed,'rate',opts.rate,'dim',opts.dim, ...
+    records{i} = struct('fold',fold,'seed',seed,'rate',opts.rate,'dim',opts.dim, ...
         'labeled',labeled,'unlabeled',unlabeled,'test',test,'labels',labels, ...
-        'methods',methods,'report',report,'decision',decision); %#ok<AGROW>
+        'methods',methods,'report',report,'decision',decision);
 end
+results = [records{:}];
 end
 
 function item = control(name,ranked,m,X,Y,Xt,fitTime,iterations)

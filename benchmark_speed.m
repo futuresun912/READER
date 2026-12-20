@@ -37,7 +37,7 @@ updates = 10;
 repeats = 3;
 params = struct('alpha',1,'beta',0.1,'gamma',10,'k',0.1,'p',5, ...
     'epsIt',0,'seed',seed,'verbose',false);
-results = struct([]);
+records = cell(1,numel(files));
 for d = 1:numel(files)
     cd(cwd);
     a = load(files{d},'data','target');
@@ -94,8 +94,9 @@ for d = 1:numel(files)
             med(2),row.speedup,row.topOverlap);
     end
     fprintf('\n');
-    results(d) = row;
+    records{d} = row;
 end
+results = [records{:}];
 end
 
 function restoreSession(cwd,oldPath,oldRng)

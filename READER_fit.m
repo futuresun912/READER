@@ -50,10 +50,10 @@ history = zeros(1,double(opts.trials));
 [pool,A,YA,defaults] = reader_options([A;U],A,YA);
 solve = reader_prepare(pool,A,YA,defaults);
 clear pool
-ranks = struct([]);
+numRanks = count+double(opts.trials);
 rankingSteps = 0;
 best = 0;
-for i = 1:count+double(opts.trials)
+for i = 1:numRanks
     if i<=count
         row = grid(i,:);
     else
@@ -84,7 +84,8 @@ for i = 1:count+double(opts.trials)
     [~,score] = BR(A(:,cols),YA,B(:,cols));
     r = calibrate(score,YB,YA);
     r.options = config;
-    ranks(i) = r; %#ok<AGROW>
+    if i==1, ranks = repmat(r,1,numRanks); end
+    ranks(i) = r;
     if i>count, history(i-count) = r.quality; end
     if best==0 || r.quality>ranks(best).quality
         best = i;
@@ -96,7 +97,6 @@ clear solve snapshot
 % Hold the ranking fixed while comparing only downstream SVM choices.
 recipes = {'raw',1,0; 'raw',.01,0; 'unit',1,0; 'tfidf',1,.5; ...
     'unit',4,.5; 'standard',1/m,0; 'raw',.1,.75};
-classifiers = struct([]);
 winner = 1;
 for j = 1:size(recipes,1)
     param = struct('C',recipes{j,2},'classPower',recipes{j,3});
@@ -110,7 +110,8 @@ for j = 1:size(recipes,1)
     end
     r.transform = recipes{j,1};
     r.svm = param;
-    classifiers(j) = r; %#ok<AGROW>
+    if j==1, classifiers = repmat(r,1,size(recipes,1)); end
+    classifiers(j) = r;
     if r.quality>classifiers(winner).quality, winner = j; end
 end
 chosen = classifiers(winner);
