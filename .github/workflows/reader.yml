@@ -1,0 +1,53 @@
+name: READER checks
+on:
+  push:
+    branches: [master]
+  pull_request:
+    paths-ignore: ['**.md', '**.csv']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  octave:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install Octave and the optional search dependency
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends octave
+          python3 -m pip install optuna==4.5.0
+      - name: Check both solvers, the Optuna bridge and the demo
+        run: octave --no-gui --quiet --eval "test_READER(true); r=demo(); assert(numel(r)==5)"
+  matlab:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: matlab-actions/setup-matlab@v3
+      - name: Extract the published solver
+        run: |
+          mkdir -p "$RUNNER_TEMP/original"
+          git archive d678c9ba9c021d58a8dc588bd615e5c0a4599e63 | tar -x -C "$RUNNER_TEMP/original"
+      - name: Test MATLAB and run matched Enron comparisons
+        uses: matlab-actions/run-command@v3
+        with:
+          startup-options: -singleCompThread
+          command: >-
+            disp(version); test_READER;
+            old = fullfile(getenv('RUNNER_TEMP'),'original');
+            benchmark_speed(old);
+            r = benchmark_reader('data/enron.mat',struct('fold',1,'originalFolder',old));
+            assert(numel(r.methods)==5 && all(isfinite([r.methods.microF1 r.methods.macroF1])))

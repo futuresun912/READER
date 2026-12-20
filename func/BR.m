@@ -1,29 +1,185 @@
-function Pre_Labels = BR(train_data,train_target,test_data)
-%BR The Binary Relevance [1] Method for MLC 
+function [pred,scores,stats,model] = BR(X,Y,Xtest,opts)
+%BR Binary relevance using one linear squared-hinge SVM per label.
+%   [pred,scores,stats] = BR(X,Y,Xtest,opts) takes samples in rows of X
+%   and Xtest. Y, pred and scores have labels in rows. Y can use 0/1 or
+%   -1/+1. A positive score predicts +1. A constant label predicts the
+%   observed class, with a fixed score of +1 or -1. A fourth output
+%   returns the native linear coefficients and intercepts for inference.
 %
-% [1] M. Boutell et al., Learning multi-label scene classification. Pattern Recognition, 2004.
+%   opts.C           Positive loss multiplier (default 1).
+%   opts.classPower  Inverse class frequency exponent in [0,1] (default 0).
+%                    Each label's training weights have mean one.
+%   opts.backend     'native' (default) needs no toolbox. 'liblinear'
+%                    uses libtrain and libpredict on the search path.
+%
+%   Both solve 0.5*||w||^2 + C*sum_i a_i * max(0,1-y_i*[x_i,1]*w)^2,
+%   including a regularized bias. stats.iterations, stats.converged and
+%   stats.objective describe native fits. NaN denotes unavailable values.
 
-%% Training and testing by the libsvm  
-[num_label,num_train]  = size(train_target);
-[num_test,num_feature] = size(test_data);
+if nargin < 4, opts = struct(); end
+if ~isstruct(opts) || ~isscalar(opts)
+    error('BR:Options','Expected a scalar options struct.');
+end
+if ~isfield(opts,'backend'), opts.backend = 'native'; end
+if ~isfield(opts,'C'), opts.C = 1; end
+if ~isfield(opts,'classPower'), opts.classPower = 0; end
+validateattributes(opts.C,{'numeric'},{'real','finite','positive','scalar'});
+validateattributes(opts.classPower,{'numeric'},{'real','finite','scalar','>=',0,'<=',1});
+C = double(opts.C);
+power = double(opts.classPower);
+if ~((ischar(opts.backend) && isrow(opts.backend)) || ...
+     (isstring(opts.backend) && isscalar(opts.backend))) || ...
+     ~any(strcmp(opts.backend,{'native','liblinear'}))
+    error('BR:Backend','Choose native or liblinear.');
+end
+native = strcmp(opts.backend,'native');
+if nargout>3 && ~native
+    error('BR:Backend','Request model coefficients with the native backend.');
+end
+X = features(X);
+Xtest = features(Xtest);
+[n,d] = size(X);
+if isempty(X) || size(Xtest,2) ~= d
+    error('BR:Features','Use nonempty training data with the same width as Xtest.');
+end
+if ~(isnumeric(Y) || islogical(Y)) || ~isreal(Y) || ~ismatrix(Y) || ...
+        isempty(Y) || size(Y,2) ~= n
+    error('BR:Labels','Supply one label column per training sample.');
+end
+Y = full(double(Y)).';
+signed = any(Y(:)==-1);
+if any(Y(:)~=1 & Y(:)~=-double(signed))
+    error('BR:Labels','Use either 0/1 or -1/+1 targets.');
+end
+Y(Y==0) = -1;
+q = size(Y,2);
+count = sum(Y>0,1);
+constant = count==0 | count==n;
+scores = zeros(q,size(Xtest,1));
+scores(constant,:) = repmat(Y(1,constant).',1,size(Xtest,1));
+stats = struct('backend',char(opts.backend),'constant',constant.', ...
+    'iterations',nan(q,1),'converged',nan(q,1),'objective',nan(q,1));
+stats.iterations(constant) = 0;
+stats.converged(constant) = 1;
+fit = find(~constant);
+if ~isempty(fit)
+    if native
+        % Work in the smaller space and share the first unweighted solve.
+        X = [X ones(n,1)];
+        K = [];
+        if n <= d && n <= 2048, K = full(X*X.'); end
+        W = zeros(d+1,q);
+        if power==0 && min(n,d+1)<=2048
+            W(:,fit) = solveActive(X,Y(:,fit),2*C*ones(n,1),K,true(n,1));
+        end
+    else
+        if ~exist('libtrain','file') || ~exist('libpredict','file')
+            error('BR:Liblinear','Put libtrain and libpredict on the path or use native.');
+        end
+        X = sparse(X);
+        Xtest = sparse(Xtest);
+    end
+    for j = fit
+        y = Y(:,j);
+        f = count(j)/n;
+        a = [f,1-f].^(-power);
+        a = a / ([f,1-f]*a.');
+        if native
+            c = C*(a(1)*(y>0) + a(2)*(y<0));
+            [W(:,j),it,obj] = svm(X,y,c,K,W(:,j));
+            stats.iterations(j) = it;
+            stats.converged(j) = 1;
+            stats.objective(j) = obj;
+        else
+            arg = sprintf('-s %d -B 1 -c %.17g -w1 %.17g -w-1 %.17g -q', ...
+                1+(n>d),C,a(1),a(2));
+            model = libtrain(y,X,arg);
+            if size(Xtest,1)>0
+                [~,~,val] = libpredict(zeros(size(Xtest,1),1),Xtest,model,'-q');
+                scores(j,:) = model.Label(1)*val(:,1).';
+            end
+        end
+    end
+    if native
+        scores(fit,:) = bsxfun(@plus,Xtest*W(1:d,fit),W(end,fit)).';
+    end
+end
+if any(~isfinite(scores(:)))
+    error('BR:Numerics','Nonfinite decision values. Check feature scaling and C.');
+end
+pred = double(scores > 0);
+if signed, pred = 2*pred-1; end
+if nargout>3
+    if isempty(fit), W = zeros(d+1,q); end
+    W(end,constant) = Y(1,constant);
+    model = struct('weights',W(1:d,:),'bias',W(end,:),'signed',signed, ...
+        'constant',constant,'seenPositive',count>0);
+end
+end
 
-%% Set the SVM package
-train_data = sparse(train_data);
-test_data  = sparse(test_data);
-if num_train > num_feature
-    svmlinear = '-s 2 -B 1 -q';
+function X = features(X)
+if ~(isnumeric(X) || islogical(X)) || ~ismatrix(X) || ~isreal(X)
+    error('BR:Features','Expected a real numeric feature matrix.');
+end
+X = double(X);
+if issparse(X), v = nonzeros(X); else, v = X(:); end
+if any(~isfinite(v)), error('BR:Features','Features must be finite.'); end
+end
+
+function [w,it,obj] = svm(X,y,c,K,first)
+% Damped Newton steps solve the local quadratic on margin violators.
+w = zeros(size(X,2),1);
+z = zeros(size(y));
+obj = sum(c);
+for it = 1:100
+    active = y.*z < 1;
+    if it==1 && any(first)
+        next = first;
+    else
+        next = solveActive(X,y(active),2*c(active),K,active);
+    end
+    dw = next-w;
+    dz = X*dw;
+    % Minus the slope of the quadratic along its Newton direction.
+    decrease = dw.'*dw + 2*c(active).'*(dz(active).^2);
+    if ~isfinite(decrease), error('BR:Numerics','Check feature scaling and C.'); end
+    if decrease <= 1e-14*max(obj,realmin), return; end
+    step = 1;
+    while true
+        trial = w+step*dw;
+        values = z+step*dz;
+        cost = 0.5*(trial.'*trial) + c.'*(max(0,1-y.*values).^2);
+        if cost <= obj-1e-4*step*decrease, break; end
+        step = step/2;
+        if step<eps, error('BR:Convergence','SVM line search failed.'); end
+    end
+    w = trial;
+    z = values;
+    obj = cost;
+    if step==1 && isequal(active,y.*z<1), return; end
+end
+error('BR:Convergence','SVM did not converge in 100 iterations.');
+end
+
+function w = solveActive(X,Y,h,K,active)
+% Solve (I + A'*diag(h)*A)*w = A'*diag(h)*Y. Cap dense system sizes.
+A = X(active,:);
+[m,d] = size(A);
+if m==0
+    w = zeros(d,size(Y,2));
+elseif m <= d && m <= 2048
+    if isempty(K), H = full(A*A.'); else, H = K(active,active); end
+    H(1:m+1:end) = H(1:m+1:end) + (1./h).';
+    w = A.'*(H\Y);
+elseif d <= 2048
+    B = bsxfun(@times,A,h);
+    H = full(A.'*B);
+    H(1:d+1:end) = H(1:d+1:end)+1;
+    w = H\(B.'*Y);
 else
-    svmlinear = '-s 1 -B 1 -q';
+    op = @(v) v+A.'*(h.*(A*v));
+    diagH = 1 + (A.^2).'*h;
+    [w,flag] = pcg(op,A.'*(h.*Y),1e-10,1000,@(v) v./diagH);
+    if flag~=0, error('BR:Convergence','SVM linear solve failed.'); end
 end
-
-%% Build classifiers for each label
-Pre_Labels   = zeros(num_test,num_label);     
-null_target  = zeros(num_test,1); 
-train_target = train_target';
-for j=1:num_label
-    model           = libtrain(train_target(:,j),train_data,svmlinear);
-    Pre_Labels(:,j) = libpredict(null_target,test_data,model,'-q');
-end
-Pre_Labels = Pre_Labels';
-
 end
