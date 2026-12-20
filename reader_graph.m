@@ -36,6 +36,12 @@ if p == 0
     return
 end
 X = double(X);
+% Low-density indicator data have exact integer distances. Sparse products
+% avoid work on absent features, and centering would fill many zero entries.
+if ~issparse(X) && nnz(X) <= 0.025*numel(X) && all(nonzeros(X)==1)
+    X = sparse(X);
+end
+original = X;
 if heat && ~issparse(X)
     % Remove a common offset before forming squared distances.
     X = bsxfun(@minus,X,X(1,:));
@@ -44,19 +50,30 @@ norm2 = full(sum(X.*X,2));
 if any(norm2 > realmax/4)
     error('READER:GraphScale','Rescale the rows to avoid distance overflow.');
 end
-lengths = sqrt(norm2);
+if ~heat, lengths = sqrt(norm2); end
 neighbors = zeros(p,n);
 weights = zeros(p,n);
+partialSort = exist('mink','builtin')~=0;
+% Large offsets in sparse columns or an outlying centering row can
+% destroy small distances in the norm/dot product identity.
+direct = heat && max(norm2)*sqrt(eps)>bandwidth;
 
 % Limit each dense pairwise work array to about 8 MiB, or one column.
 blockSize = max(1,floor(2^20/n));
 for first = 1:blockSize:n
     q = first:min(n,first+blockSize-1);
     offset = (0:numel(q)-1)*n;
-    dots = full(X * X(q,:).');
-    dist = max(0,bsxfun(@plus,norm2,norm2(q).') - 2*dots);
+    if direct
+        dist = directDistances(original,q);
+    else
+        dist = full(X * X(q,:).');
+        if ~heat, dots = dist; end
+        dist = max(0,bsxfun(@plus,norm2,norm2(q).') - 2*dist);
+    end
     dist(q+offset) = Inf; % Exclude self even when many rows coincide.
-    if p <= 16
+    if partialSort
+        [values,ids] = mink(dist,p,1);
+    elseif p <= 16
         % The usual p = 5 needs only a few linear scans.
         ids = zeros(p,numel(q));
         values = zeros(p,numel(q));
@@ -86,4 +103,18 @@ S = sparse(source(:),neighbors(:),weights(:),n,n);
 S = max(S,S.');
 d = full(sum(S,2));
 L = spdiags(d,0,n,n) - S;
+end
+
+function dist = directDistances(X,q)
+% Bound temporary storage even when replicating a dense row of sparse X.
+[n,d] = size(X);
+batch = max(1,floor(2^20/d));
+dist = zeros(n,numel(q));
+for j = 1:numel(q)
+    for first = 1:batch:n
+        idx = first:min(n,first+batch-1);
+        delta = X(idx,:) - repmat(X(q(j),:),numel(idx),1);
+        dist(idx,j) = sum(delta.*delta,2);
+    end
+end
 end

@@ -5,7 +5,7 @@ function results = benchmark_reader(file,opts)
 %   by samples). Identical feature rows stay together in each partition.
 %   The default uses 30% of training groups for labels and 60% of features.
 %
-%   Options include rate, dim, seed (2017), fold (1:5) and trials (0).
+%   Options include rate, dim, seed (2017), fold (1:5), search (false) and trials (0).
 %   Set mode to 'baseline' to skip READER_fit and its classifier control.
 %   Set originalFolder to a separate trusted checkout of d678c9b to include
 %   the original ranking with the same native BR classifier as the controls.
@@ -19,23 +19,24 @@ if ~isstruct(opts) || ~isscalar(opts)
     error('READER:Benchmark','Supply a scalar options structure.');
 end
 defaults = struct('rate',0.3,'dim',0.6,'seed',2017,'fold',1:5, ...
-    'mode','all','trials',0,'originalFolder','');
+    'mode','all','trials',0,'search',false,'originalFolder','');
 keys = fieldnames(defaults);
+unknown = setdiff(fieldnames(opts),keys);
+if ~isempty(unknown), error('READER:Benchmark','Unknown option %s.',unknown{1}); end
 for i = 1:numel(keys)
     key = keys{i};
     if ~isfield(opts,key), opts.(key) = defaults.(key); end
 end
-validateattributes(opts.seed,{'numeric'},{'scalar','real','integer','>=',0,'<=',2^32-6});
-validateattributes(opts.fold,{'numeric'},{'vector','nonempty','real','integer','>=',1,'<=',5});
-validateattributes(opts.trials,{'numeric'},{'scalar','real','finite','integer','nonnegative'});
-for key = {'rate','dim'}
-    validateattributes(opts.(key{1}),{'numeric'},{'scalar','real','positive','<=',1});
+validateattributes(opts.trials,{'numeric'},{'scalar','real','integer','>=',0,'<=',100});
+if ~(islogical(opts.search) && isscalar(opts.search))
+    validateattributes(opts.search,{'numeric'},{'scalar','real','integer','>=',0,'<=',1});
 end
+validateattributes(opts.dim,{'numeric'},{'scalar','real','positive','<=',1});
 if isa(opts.mode,'string') && isscalar(opts.mode), opts.mode = char(opts.mode); end
 if isa(opts.originalFolder,'string') && isscalar(opts.originalFolder)
     opts.originalFolder = char(opts.originalFolder);
 end
-if numel(unique(opts.fold))~=numel(opts.fold) || ~ischar(opts.mode) || ...
+if ~ischar(opts.mode) || ~isrow(opts.mode) || ...
         ~any(strcmp(opts.mode,{'all','baseline'}))
     error('READER:Benchmark','Use distinct folds and mode all or baseline.');
 end
@@ -44,14 +45,12 @@ savedPath = path;
 savedRng = rng;
 cleanup = onCleanup(@() restoreSession(cwd,savedPath,savedRng)); %#ok<NASGU>
 root = fileparts(mfilename('fullpath'));
-a = load(file,'data','target');
-data = double(a.data);
-target = double(a.target);
-if size(data,1)~=size(target,2)
-    error('READER:Benchmark','Use samples in data rows and target columns.');
-end
+[data,target,splits] = reader_folds(file,opts.seed,opts.fold,opts.rate);
 original = '';
 if ~isempty(opts.originalFolder)
+    if size(target,1)<5
+        error('READER:LegacyRank','The original control needs at least five labels at k=0.1.');
+    end
     cd(opts.originalFolder);
     original = pwd;
     assert(~strcmp(original,root),'Supply a separate original checkout.');
@@ -59,25 +58,14 @@ if ~isempty(opts.originalFolder)
 end
 cd(root);
 addpath(fullfile(root,'func'),fullfile(root,'eval'));
-[~,~,group] = unique(data,'rows');
-ng = max(group);
-assert(~isempty(ng) && ng>=5,'At least five distinct feature rows are required.');
-rng(double(opts.seed),'twister');
-part = zeros(ng,1);
-part(randperm(ng)) = mod(0:ng-1,5)+1;
 m = max(1,round(double(opts.dim)*size(data,2)));
-folds = double(opts.fold(:).');
-records = cell(1,numel(folds));
-for i = 1:numel(folds)
-    fold = folds(i);
-    seed = double(opts.seed)+fold;
-    rng(seed,'twister');
-    trainGroups = find(part~=fold);
-    order = trainGroups(randperm(numel(trainGroups)));
-    n = max(1,round(double(opts.rate)*numel(order)));
-    labeled = find(ismember(group,order(1:n)));
-    unlabeled = find(ismember(group,order(n+1:end)));
-    test = find(part(group)==fold);
+records = cell(1,numel(splits));
+for i = 1:numel(splits)
+    fold = splits(i).fold;
+    seed = splits(i).seed;
+    labeled = splits(i).labeled;
+    unlabeled = splits(i).unlabeled;
+    test = splits(i).test;
     X = data(labeled,:);
     U = data(unlabeled,:);
     Xw = [X;U];
@@ -112,16 +100,16 @@ for i = 1:numel(folds)
     report = [];
     decision = [];
     if strcmp(opts.mode,'all')
-        fitOpts = struct('seed',seed,'trials',opts.trials,'dim',opts.dim);
+        fitOpts = struct('seed',seed,'trials',opts.trials,'dim',opts.dim,'search',opts.search);
         clock = tic;
         [model,report] = READER_fit(X,Y,U,fitOpts);
         fitTime = toc(clock);
         columns = model.columns(:);
         assert(numel(columns)==m,'Selected feature count differs from the controls.');
-        methods(end+1) = control('selected_br',columns,m,X,Y,Xt,NaN,NaN);
+        methods(end+1) = control('selected_br',report.order,m,X,Y,Xt,NaN,NaN);
         clock = tic;
         [P,S] = READER_predict(model,Xt);
-        methods(end+1) = record('tuned',columns,columns,P,S,fitTime,toc(clock),NaN);
+        methods(end+1) = record('tuned',report.order,columns,P,S,fitTime,toc(clock),NaN);
         decision = struct('threshold',model.threshold,'atLeastOne',model.atLeastOne, ...
             'seenPositive',model.classifier.seenPositive);
     end

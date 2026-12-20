@@ -1,76 +1,91 @@
 # READER benchmarks
 
-These runs compare the original and revised Algorithm 2 under the same linear classifier. They also measure how much validation-based feature selection and classifier calibration add. [Fold-level results](benchmark_folds.csv) include the feature count, overlap with the original subset, selected settings and both F1 scores.
+[Fold-level results](benchmark_folds.csv) · [Previous release](https://github.com/futuresun912/READER/tree/9a0ce08d19e5db36cf3d4abaa06deabf9cb42ef6) · [Earlier comparison with the paper](https://github.com/futuresun912/READER/blob/9a0ce08d19e5db36cf3d4abaa06deabf9cb42ef6/BENCHMARKS.md)
 
-## Prediction
+## Feature selection with the classifier held fixed
 
-Each cell gives **Macro-F1 / Micro-F1** averaged over five outer folds. Each fold uses labels for 30% of its training groups and keeps 60% of the original columns.
+Each cell gives **Macro-F1 / Micro-F1** averaged over two grouped five-fold runs. All methods use unscaled columns, unweighted binary relevance with squared-hinge linear SVMs, a regularized unit bias, C = 1 and threshold zero. The previous release selects its ranking at each budget. The new release takes all three prefixes from a single ranking per training fold.
 
-| Method | Enron | Scene | Corel5k |
-| --- | ---: | ---: | ---: |
-| [Published Table 2](https://www.jstage.jst.go.jp/article/transinf/E100.D/10/E100.D_2017EDP7184/_pdf#page=6), historical reference | .167 / .508 | .665 / .657 | .032 / .145 |
-| Original ranking + fixed BR | .1406 / .4935 | .6456 / .6381 | .0289 / .1346 |
-| Revised ranking + fixed BR | .1410 / .4951 | .6470 / .6396 | .0289 / .1346 |
-| Two-step ridge configuration + fixed BR | .1410 / .5010 | .6382 / .6319 | .0302 / .1431 |
-| Selected ranking + fixed BR | .1430 / .4999 | .6439 / .6365 | .0302 / .1448 |
-| Full model, fixed search | .1684 / .5543 | .7062 / .6980 | .0271 / .2469 |
-| Selected ranking + fixed BR, five extra trials | .1420 / .4992 | .6376 / .6316 | .0294 / .1440 |
-| Full model, five extra trials | .1627 / .5466 | .6885 / .6821 | .0295 / .2447 |
+| Dataset | Retained | Previous | READER_select | Random | All features |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Enron | 10% | 0.1338 / 0.4552 | 0.1482 / 0.4636 | 0.1208 / 0.4124 | 0.1478 / 0.4988 |
+| Scene | 10% | 0.5168 / 0.5307 | 0.5749 / 0.5756 | 0.5127 / 0.5186 | 0.6540 / 0.6447 |
+| Corel5k | 10% | 0.0089 / 0.0448 | 0.0106 / 0.0593 | 0.0025 / 0.0208 | 0.0342 / 0.1721 |
+| Emotions | 10% | 0.4024 / 0.4585 | 0.4558 / 0.5102 | 0.3876 / 0.4457 | 0.5871 / 0.6008 |
+| Yeast | 10% | 0.2876 / 0.5919 | 0.2914 / 0.5941 | 0.2464 / 0.5615 | 0.3644 / 0.6118 |
+| Enron | 30% | 0.1502 / 0.4834 | 0.1543 / 0.4904 | 0.1403 / 0.4523 | 0.1478 / 0.4988 |
+| Scene | 30% | 0.6433 / 0.6380 | 0.6469 / 0.6398 | 0.6427 / 0.6385 | 0.6540 / 0.6447 |
+| Corel5k | 30% | 0.0202 / 0.1022 | 0.0206 / 0.1115 | 0.0154 / 0.0788 | 0.0342 / 0.1721 |
+| Emotions | 30% | 0.5391 / 0.5690 | 0.5564 / 0.5849 | 0.5333 / 0.5599 | 0.5871 / 0.6008 |
+| Yeast | 30% | 0.3240 / 0.6151 | 0.3310 / 0.6180 | 0.3043 / 0.5998 | 0.3644 / 0.6118 |
+| Enron | 60% | 0.1480 / 0.4948 | 0.1485 / 0.4970 | 0.1467 / 0.4787 | 0.1478 / 0.4988 |
+| Scene | 60% | 0.6492 / 0.6408 | 0.6555 / 0.6466 | 0.6495 / 0.6417 | 0.6540 / 0.6447 |
+| Corel5k | 60% | 0.0323 / 0.1479 | 0.0302 / 0.1448 | 0.0298 / 0.1363 | 0.0342 / 0.1721 |
+| Emotions | 60% | 0.5797 / 0.5951 | 0.5824 / 0.6012 | 0.5785 / 0.5967 | 0.5871 / 0.6008 |
+| Yeast | 60% | 0.3462 / 0.6190 | 0.3510 / 0.6192 | 0.3352 / 0.6103 | 0.3644 / 0.6118 |
 
-The full fixed search improved Micro-F1 on all 15 folds relative to the original ranking with the same default classifier. Macro-F1 rose in all five Enron and Scene folds and two of five Corel5k folds. **Corel5k lost 0.0018 mean Macro-F1** while gaining 0.1123 Micro-F1. For equal weight per label, check the fixed-classifier results before adopting calibration.
+Across the five datasets, retaining 10% improved the two means by 0.0263 and 0.0244 relative to the previous release. At 30% the gains were 0.0065 and 0.0074. At 60% they were 0.0024 and 0.0022. These are averages of paired differences with equal dataset weights.
 
-Most of the improvement came from the classifier and decision rule. The selected ranking alone improved both averages on Enron and Corel5k and slightly lowered both on Scene. Extra Optuna trials raised Corel5k Macro-F1 relative to the fixed search but lowered all three Micro-F1 averages. These are descriptive results from one five-fold partition.
+The new ranking scored higher than the random subset in both metrics in all 15 cells. It improved both means over the previous ranking in 14 cells. **Corel5k at 60% regressed on both metrics.** All features often performed better, especially at small budgets. Selection trades predictive performance for a smaller input.
 
-The paper reports the best results from a different parameter search. The release lacks the original fold IDs, labeled subsets and winning settings for each evaluation. The paired comparison here uses a common native SVM and grouped splits. The paper numbers provide context only.
+## Prediction after calibration
 
-## Protocol
+This comparison uses 60% of the columns. Each release fits its own ranking and downstream classifier. The new model uses exactly the same columns as the 60% entry above.
 
-1. Group identical feature rows before splitting. Shuffle groups using seed 2017 and assign them round-robin to five folds. For fold `i`, sample the labeled groups with seed `2017+i`. The remaining training groups supply unlabeled examples. Keep all test examples out of training, including graph construction.
-2. Within the labeled budget, set aside one quarter of the groups for validation. Build the graphs on the inner training set, excluding validation rows. Select a ranking by the mean of validation Macro-F1 and Micro-F1 after calibrating the default classifier. Choose the first maximum throughout.
-3. Hold those columns fixed while comparing seven SVM configurations. Fit each transformation on training rows only. Refit the winning ranking, transformation and SVM on all available training data. Apply the frozen decision rule to held-out examples.
-4. For each label, divide twice the number of true positives by the sum of predicted and actual positives. A zero denominator contributes zero. Macro-F1 averages over all labels. Micro-F1 pools the counts before division. Average each metric across folds.
+| Dataset | Previous fit | Current fit |
+| --- | ---: | ---: |
+| Enron | 0.1754 / 0.5652 | 0.1843 / 0.5661 |
+| Scene | 0.7154 / 0.7060 | 0.7197 / 0.7104 |
+| Corel5k | 0.0292 / 0.2495 | 0.0390 / 0.2383 |
+| Emotions | 0.6091 / 0.6222 | 0.6162 / 0.6261 |
+| Yeast | 0.4401 / 0.6182 | 0.4499 / 0.6152 |
 
-### Controls and search space
+Mean Macro-F1 increased on all five datasets. Mean Micro-F1 decreased on Corel5k and Yeast. On Corel5k the average number of labels with at least one true positive per fold rose from 43.4 to 66.4. For applications that prioritize pooled counts, inspect both metrics before choosing a decision rule.
 
-- `original` runs [d678c9b](https://github.com/futuresun912/READER/tree/d678c9ba9c021d58a8dc588bd615e5c0a4599e63). `current` uses the revised ranking. Both use the release settings α = 1, β = 0.1, γ = 10, p = 5, k = 0.1, a random start, maxIt = 100 and epsIt = 0.001. `ridge` also changes k to 0.5 and caps updates at two. This comparison combines three changes.
-- `selected_br` and `tuned` use identical refitted columns. All controls through `selected_br` use raw features, binary relevance with squared-hinge linear SVMs, C = 1, regularized unit bias, no class weighting and threshold zero. `tuned` applies the selected classifier and decision rule. The CSV lists shared controls only once.
-- The fixed ranking candidates in order are random (k = 0.1, 8 updates), ridge (k = 0.5, 2 and 8 updates) and lasso (k = 0.5, 2 updates). The two ridge candidates share a trajectory. This costs 18 ranking updates before refitting. Ridge and approximate lasso regress the leading centered label components on the labeled features.
-- Optional Optuna TPE trials sample α, β and γ independently from powers of ten between 0.001 and 100, k from 0.1, 0.3, 0.5, 0.7 and 0.9, one of the three starts and 2, 4 or 8 updates. The first three extra trials are random. Python receives only a seed and validation scores from the extra trials.
-- The seven classifier settings (transform, C, class weight exponent) are raw/1/0, raw/0.01/0, unit/1/0, TF-IDF/1/0.5, unit/4/0.5, standardized/1 per retained feature/0 and raw/0.1/0.75. Inverse-frequency weights are normalized to mean one. Each setting tests a common cutoff of 0, −0.1 through −0.8, 0.1 and 0.2, first allowing empty predictions and then filling them with the highest-scoring label seen positive in training.
+## What changed
+
+- **Ranking.** The new preset uses Algorithm 2, α = 1, β = 0.1, γ = 0.1, k = 0.9, five neighbors and two updates. Ridge regression on the leading centered label components initializes W. Input columns are ordered by decreasing row norm of the updated W. The preset was chosen using a development sweep with split seed 2017 and a linear ridge proxy. The two reported split seeds were held out from this sweep.
+- **Optional search.** With `search = true`, a fixed BR classifier scores four candidates on a training-side holdout. Besides the preset, candidates use approximate lasso (γ = 0.1, k = 0.5, two updates), ridge (γ = 10, k = 0.5, two updates) and a random start (γ = 10, k = 0.1, eight updates). Positive `trials` adds Optuna TPE proposals. Python receives the seed and previous extra-trial validation scores. Neither optional mode is used for the new results above.
+- **Prediction.** [READER_fit](READER_fit.m) compares eight linear SVM settings after fixing the ranking. It first tests shared cutoffs with and without empty-set repair. [Calibration](private/reader_calibrate.m) may adjust a cutoff for labels with training frequencies below 1%, from 1% to below 5%, or at least 5%. Each band needs at least three seen labels and ten validation positives. An adjustment must improve mean validation F1 by more than 0.002. Refit uses all training rows and preserves the chosen label cutoffs.
+- **Implementation.** Blocked nearest-neighbor calculations exploit sparse indicators and exclude self-neighbors. Algorithm 2 skips intermediate objective products on fixed-budget calls that do not request diagnostics. [BR](func/BR.m) shares linear algebra across labels and uses sparse products for low-density data. Signed and indicator targets produce the same graph. Algorithm 1 retains the joint normalization in Eq. 13.
 
 ## Efficiency
 
-[benchmark_speed.m](benchmark_speed.m) measures graph construction and ten Algorithm 2 updates, excluding data loading, search and SVMs. These are median seconds across nine runs per implementation (three invocations with three timed repeats each) after warm-up, using seed 2027, 80% of rows for training and 30% of training rows labeled. The original loop needs maxIt = 11 for ten updates. Overlap is the fraction of retained columns shared at 60%.
+The following table measures a complete `READER_fit` call at 60% on fold 1 with split seed 9127. Each cell is the median CPU time in seconds over three alternating comparisons on one BLAS thread. Input loading and prediction are excluded. The new default uses four ranking updates including validation and refitting, plus nine BR fits. The previous default used 18 ranking updates before refitting and eleven BR fits in total.
 
-| Data | Original | Revised | Speedup | Overlap |
-| --- | ---: | ---: | ---: | ---: |
-| Enron | 0.799 | 0.751 | 1.06× | 99.00% |
-| Scene | 0.287 | 0.217 | 1.32× | 99.43% |
-| Corel5k | 1.524 | 1.025 | 1.49× | 100.00% |
+| Dataset | Previous | Current | Ratio |
+| --- | ---: | ---: | ---: |
+| Enron | 5.016 | 3.400 | 1.48× |
+| Scene | 1.005 | 1.232 | 0.82× |
+| Corel5k | 58.779 | 35.328 | 1.66× |
+| Emotions | 0.200 | 0.181 | 1.11× |
+| Yeast | 0.635 | 0.493 | 1.29× |
 
-Timing depends on the machine and BLAS. Full model selection costs more than one ranking and classifier fit. Graph terms are shared across ranking candidates within the same training split. Distances are computed in blocks and the Laplacians are sparse. When β = 0 and features outnumber labeled samples, Algorithm 2 solves the smaller sample-space system.
+This measures the combined change in search policy and implementation. A separate comparison used identical two-step ridge options and five timed repetitions after warm-up. The full feature orders agreed on all five inputs. Ranking alone ran 1.28× faster on Scene and 1.16× faster on Corel5k. Ratios were 0.90× on Enron, 0.80× on Emotions and 0.96× on Yeast. The host was shared and small timing differences varied across repeats.
 
-### Implementation details
+## Evaluation protocol
 
-The release heat kernel uses exp(−distance²/2). Set `sigma = 1` to use the paper's width. Nearest-neighbor ties favor lower indices after excluding the sample itself. Ties and corrected stopping can change the selected subset. With γ = 0 Algorithm 2 uses the observed labels directly. With positive γ the relaxed objective admits a zero solution, so a lower objective alone need not yield a better ranking. Use training-side validation to choose an update budget.
+1. Use GNU Octave 9.4 and one OpenBLAS thread. Group identical feature vectors and shuffle groups with seed 9127 or 20271. Assign groups round-robin to five folds. Use seed plus fold number to sample 30% of training groups as labeled. Keep the remaining training groups as unlabeled data. Training graphs exclude all test rows.
+2. Retain the nearest integer to 10%, 30% or 60% of the original width, at least one column. A seeded random permutation supplies the matched random subsets. All-feature controls use the original column order.
+3. When selection requires validation, reserve one quarter of the labeled training groups. Exclude copies of those rows from the inner unlabeled pool. Favor the first candidate attaining the best mean of Macro-F1 and Micro-F1. Refit on the entire training partition.
+4. Count a zero-denominator F1 as zero. Macro-F1 averages all labels. Micro-F1 pools counts within each fold. Report unweighted fold means. The two partitions reuse the same examples and the datasets informed development. These descriptive comparisons do not establish statistical significance or reproduce the original paper's splits.
 
-Algorithm 1 uses the joint E-normalization of Eq. 13. The two separate constraints of Eq. 7 would be stronger. It rejects requests above the numerical rank of the constraint. The tables above evaluate Algorithm 2.
+The CSV uses `latest`, `random` and `all` for the fixed-classifier controls. `prior` takes prefixes of the previous model selected at 60%. At 10% and 30% the main table instead uses `prior_reselected`, which reruns the previous ranking selection at the requested budget. `tuned` and `prior_tuned` cover the two complete fits. `labels_hit` counts labels with a true positive in the fold.
 
 ## Reproduce
 
-Run from the repository root. The measured environment used GNU Octave 9.4 with one BLAS thread. Exact random permutations and numerical ties can differ across runtimes. The optional search used Python 3.12 and Optuna 4.5.0.
-
-1. Keep the bundled [Enron](data/enron.mat). Download [Scene](https://raw.githubusercontent.com/futuresun912/MLC_Matlab/23b28c2d93fed9125a1b094b3b4b9cbf27f15795/data/scene.mat) and [Corel5k](https://raw.githubusercontent.com/futuresun912/MLC_Matlab/23b28c2d93fed9125a1b094b3b4b9cbf27f15795/data/corel5k.mat) into `data/` for the other rows.
-2. For the original control, create a separate checkout with `git worktree add --detach ../READER-2017 d678c9ba9c021d58a8dc588bd615e5c0a4599e63`. Use a trusted directory because the benchmark executes its code.
-3. Run the following commands. To use only the revised code, omit `originalFolder` and call `benchmark_speed()` for Enron.
+[Enron](data/enron.mat) is bundled. For the other datasets, place [Scene](https://raw.githubusercontent.com/futuresun912/MLC_Matlab/23b28c2d93fed9125a1b094b3b4b9cbf27f15795/data/scene.mat), [Corel5k](https://raw.githubusercontent.com/futuresun912/MLC_Matlab/23b28c2d93fed9125a1b094b3b4b9cbf27f15795/data/corel5k.mat), [Emotions](https://raw.githubusercontent.com/futuresun912/MLC_Matlab/23b28c2d93fed9125a1b094b3b4b9cbf27f15795/data/emotions.mat) and [Yeast](https://raw.githubusercontent.com/futuresun912/MLC_Matlab/23b28c2d93fed9125a1b094b3b4b9cbf27f15795/data/yeast.mat) in `data/`. Run each dataset with both seeds.
 
 ```matlab
-old = '../READER-2017';
-opts = struct('originalFolder',old,'trials',0);
-enron = benchmark_reader('data/enron.mat',opts);
-scene = benchmark_reader('data/scene.mat',opts);
-corel = benchmark_reader('data/corel5k.mat',opts);
-timing = benchmark_speed(old,'data/scene.mat','data/corel5k.mat');
+file = 'data/enron.mat';
+for seed = [9127 20271]
+    s = benchmark_features(file,1:5,seed);
+    r = benchmark_reader(file,struct('seed',seed,'dim',0.60));
+    for i = 1:5
+        assert(isequal(s(i).order,r(i).report.order))
+        assert(isequal(s(i).selected(3).predictions,r(i).methods(3).predictions))
+    end
+end
 ```
 
-For a quick check, set `opts.fold = 1`. For the extra search rows, install `optuna==4.5.0`, set `opts.trials = 5` and repeat the five-fold calls. Each fold stores indices, scores, predictions, selected columns and validation decisions. The control fit times cover ranking only. The full model fit time includes selection and refitting.
+For a faster smoke test, request only fold 1 in both calls. To reproduce the previous release, run `git worktree add --detach ../READER-previous 9a0ce08d19e5db36cf3d4abaa06deabf9cb42ef6` and start a fresh session there. Use the same MAT files. Run `benchmark_reader` with each seed and `dim` equal to 0.1, 0.3 and 0.6. Without the optional original checkout, method 3 is the selected ranking with fixed BR and method 4 is the complete fit. The older `benchmark_speed` utility targets the 2017 release only. MATLAB and Octave can generate different permutations from the same seed.
