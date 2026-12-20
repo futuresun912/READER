@@ -17,8 +17,9 @@ function [pred,scores,stats,model] = BR(X,Y,Xtest,opts)
 %   stats.objective describe native fits. NaN denotes unavailable values.
 
 if nargin < 4, opts = struct(); end
-if ~isstruct(opts) || ~isscalar(opts)
-    error('BR:Options','Expected a scalar options struct.');
+if ~isstruct(opts) || ~isscalar(opts) || ...
+        ~isempty(setdiff(fieldnames(opts),{'backend','C','classPower'}))
+    error('BR:Options','BR accepts only backend, C and classPower.');
 end
 if ~isfield(opts,'backend'), opts.backend = 'native'; end
 if ~isfield(opts,'C'), opts.C = 1; end
@@ -64,10 +65,20 @@ stats.converged(constant) = 1;
 fit = find(~constant);
 if ~isempty(fit)
     if native
-        % Work in the smaller space and share the first unweighted solve.
+        % Binary indicator data can arrive as dense arrays. Use sparse
+        % products when fewer than 5% of the entries are nonzero.
+        if ~issparse(X) && min(n,d)>=32 && nnz(X)<numel(X)/20
+            X = sparse(X);
+        end
         X = [X ones(n,1)];
+        % Small active sets can use the sample-space system even for
+        % tall X. Cache its Gram matrix when many labels can share it.
+        % The 2048-row limit caps the dense cache at 32 MiB.
         K = [];
-        if n <= d && n <= 2048, K = full(X*X.'); end
+        if n<=2048 && (n<=d || numel(fit)*d^2>=2*n^2)
+            K = full(X*X.');
+        end
+        % The first unweighted Newton step is common to all labels.
         W = zeros(d+1,q);
         if power==0 && min(n,d+1)<=2048
             W(:,fit) = solveActive(X,Y(:,fit),2*C*ones(n,1),K,true(n,1));
@@ -156,26 +167,34 @@ for it = 1:100
     w = trial;
     z = values;
     obj = cost;
-    if step==1 && isequal(active,y.*z<1), return; end
+    if step==1 && all(active==(y.*z<1)), return; end
 end
 error('BR:Convergence','SVM did not converge in 100 iterations.');
 end
 
 function w = solveActive(X,Y,h,K,active)
 % Solve (I + A'*diag(h)*A)*w = A'*diag(h)*Y. Cap dense system sizes.
-A = X(active,:);
+rows = find(active);
+A = X(rows,:);
 [m,d] = size(A);
 if m==0
     w = zeros(d,size(Y,2));
 elseif m <= d && m <= 2048
-    if isempty(K), H = full(A*A.'); else, H = K(active,active); end
+    if isempty(K), H = full(A*A.'); else, H = K(rows,rows); end
     H(1:m+1:end) = H(1:m+1:end) + (1./h).';
     w = A.'*(H\Y);
 elseif d <= 2048
-    B = bsxfun(@times,A,h);
-    H = full(A.'*B);
+    if all(h==h(1))
+        % Avoid materializing a weighted feature matrix for equal costs.
+        H = h(1)*full(A.'*A);
+        rhs = A.'*(h(1)*Y);
+    else
+        B = bsxfun(@times,A,h);
+        H = full(A.'*B);
+        rhs = B.'*Y;
+    end
     H(1:d+1:end) = H(1:d+1:end)+1;
-    w = H\(B.'*Y);
+    w = H\rhs;
 else
     op = @(v) v+A.'*(h.*(A*v));
     diagH = 1 + (A.^2).'*h;

@@ -23,6 +23,19 @@ checkGraph(logical(Y),2,'cosine');
 [~,~,B] = reader_graph([0;1],1,'heat',1);
 assert(abs(A(1,2)-exp(-0.5)) < 1e-14 && abs(B(1,2)-exp(-1)) < 1e-14);
 checkGraph(1e10+[0;1;4;6],1,'heat');
+checkGraph(sparse(1e10+[0;1;4;6]),1,'heat');
+checkGraph(sparse([1e10+[0;1;4;6] [1;0;1;0]]),2,'heat');
+checkGraph([1e10;0;1;4;6],1,'heat');
+checkGraph(sparse([0;1e10;1e10+1;1e10+4;1e10+6]),1,'heat');
+
+% Low-density binary feature and label graphs keep exact distance ties.
+Z = zeros(40,120);
+Z(1:41:1600) = 1;
+Z(:,end) = 1;
+for kind = {'heat','cosine'}
+    checkGraph(Z,5,kind{1});
+    checkGraph(sparse(Z),5,kind{1});
+end
 
 % Multiple query blocks, including a singleton tail. With all rows tied,
 % each row except the first selects row 1. Row 1 selects row 2.

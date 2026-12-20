@@ -1,6 +1,6 @@
 function P = reader_decide(scores,cut,atLeastOne,seenPositive)
-%READER_DECIDE A shared score cutoff with optional empty-set repair.
-P = scores>cut;
+%READER_DECIDE Shared or label-specific cutoffs with optional empty-set repair.
+P = bsxfun(@gt,scores,cut);
 if atLeastOne && any(seenPositive)
     empty = find(~any(P,1));
     if ~isempty(empty)

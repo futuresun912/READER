@@ -1,57 +1,74 @@
 # READER
 
-**Robust Semi-Supervised Multi-Label Dimension Reduction** ranks the original feature columns using labeled and unlabeled training examples. Keep the highest-ranked columns and use them with your own classifier, or fit the included linear binary relevance model.
+[![MATLAB and Octave checks](https://github.com/futuresun912/READER/actions/workflows/reader.yml/badge.svg?branch=master)](https://github.com/futuresun912/READER/actions/workflows/reader.yml)
+[![DOI](https://img.shields.io/badge/DOI-10.1587%2Ftransinf.2017EDP7184-blue)](https://doi.org/10.1587/transinf.2017EDP7184)
 
-[Paper](https://doi.org/10.1587/transinf.2017EDP7184) · [Experiments and results](BENCHMARKS.md) · [Original release](https://github.com/futuresun912/READER/tree/d678c9ba9c021d58a8dc588bd615e5c0a4599e63)
+**Robust Semi-Supervised Multi-Label Dimension Reduction** ranks original input columns using labeled and unlabeled training rows. Compute one ranking, choose how many columns to retain, and use them with any classifier.
+
+[Results and protocol](BENCHMARKS.md) · [Fold-level data](benchmark_folds.csv) · [Original release](https://github.com/futuresun912/READER/tree/d678c9ba9c021d58a8dc588bd615e5c0a4599e63)
 
 ## Quick start
 
-Run these commands from the repository root in MATLAB or GNU Octave. The default path uses the bundled Enron data and requires no toolboxes, compiled extensions or Python packages.
+Run from the repository root in MATLAB or GNU Octave. The default workflow uses the bundled Enron dataset and requires no toolboxes, Python packages or compiled extensions.
 
 ```matlab
 test_READER
-r = demo();  % Five grouped folds, 30% labeled, 30% of features
+study = demo();  % Five folds, fixed classifier, three feature budgets
 ```
 
-For a complete example with validation and 60% of the features, run `r = benchmark_reader('data/enron.mat');`. This takes longer because it trains several candidate models per fold.
+For a single fold, run `study = benchmark_features('data/enron.mat',1);`.
 
-## Use your own data
+## Select features
 
-Supply labeled training rows `X` (n × d), their binary targets `Y` (labels × n), unlabeled training rows `U` and held-out rows `Xtest`. Both `U` and `Xtest` have d columns. Use 0/1 targets for ranking. Keep test examples out of both training matrices. If there are no unlabeled rows, use `U = []`.
+| Input | Shape | Contents |
+| --- | --- | --- |
+| `X` | n × d | Labeled training rows |
+| `Y` | L × n | One row per label, encoded consistently as 0/1 or −1/+1 |
+| `U` | u × d | Unlabeled training rows, or `[]` |
+| `Xtest` | t × d | Held-out examples in the original column order |
 
-### Rank columns
+Keep test examples out of both training matrices. With these inputs, use the same ranked columns for training and inference.
 
 ```matlab
-opts = struct('seed',2017,'init','ridge','k',0.5,'maxIt',8,'epsIt',0);
-[order,stats] = READER([X; U],X,Y,opts);
-columns = order(1:max(1,round(0.6*size(X,2))));
+[order,config] = READER_select(X,Y,U);
+m = max(1,round(0.30*size(X,2)));
+columns = order(1:m);
 XtrainSelected = X(:,columns);
 XtestSelected = Xtest(:,columns);
 ```
 
-- [READER](READER.m) implements Algorithm 2. The default start is random. Ridge and approximate lasso initialize the projection using training labels. Use `W0` for a custom starting matrix.
-- [READERalg1](READERalg1.m) implements Algorithm 1 with the joint normalization of Eq. 13. Its generalized eigenproblem costs more and needs sufficient graph rank.
-- `k` controls latent width as a fraction of labels. Choose how many **features** to keep by slicing `order`. See `help READER` for graph parameters, diagnostics and validation checkpoints.
+[READER_select](READER_select.m) uses Algorithm 2 with a ridge start and two updates. It returns all d indices in descending order of projection row norm. To inspect the objective and weights, call `[order,stats] = READER([X;U],X,Y,config);`. The option `k` sets the latent label width. The number of selected features is controlled by `m`.
 
-### Select a model and predict
+## Fit and predict
 
 ```matlab
-opts = struct('dim',0.6,'seed',2017,'trials',0);
+opts = struct('dim',0.30,'seed',2017);
 [model,report] = READER_fit(X,Y,U,opts);
 [pred,scores] = READER_predict(model,Xtest);
 addpath('eval')
 f1 = Evaluation(pred,Ytest);  % [Macro-F1; Micro-F1]
 ```
 
-[READER_fit](READER_fit.m) selects a ranking budget, SVM settings and decision rule on a held-out part of the labeled training data, then refits on all training rows. It needs at least two distinct labeled feature vectors. Save `model` for inference. Both outputs of [READER_predict](READER_predict.m) have labels in rows. Scores are signed margins.
+The default fit uses the same feature order as `READER_select` with the same seed. It selects linear SVM settings and thresholds on a grouped holdout inside the labeled training budget, then refits. It needs at least two distinct labeled inputs. Save `model` for inference. Predictions and signed margins have shape L × t.
 
-For optional Optuna search, install `optuna==4.5.0` in the interpreter called by `python3` (`python` on Windows), run `test_READER(true)` and set `opts.trials = 5`. The fixed search is the default. [Benchmark results](BENCHMARKS.md) separate feature selection from classifier calibration and show when extra trials helped.
+Set `opts.search = true` to compare four ranking configurations using a fixed classifier before calibration. For additional Optuna proposals, set `opts.trials = 5` and install `optuna==4.5.0` for `python3` (`python` on Windows). Run `test_READER(true)` to check the optional bridge.
 
-## Repository layout
+## Results at a glance
 
-- `reader_*.m` contains the graph, solver and prediction helpers.
-- [func/BR.m](func/BR.m) trains linear SVMs. The optional `liblinear` backend needs compatible `libtrain` and `libpredict` binaries on the path. The demo uses the native solver.
-- `eval/` contains F1 metrics and `tests/` contains regression tests. The original third-party directories under `func/` are retained for reference. No recursive path setup is needed.
+With fixed linear SVMs, the new ranking improved both mean F1 measures over the previous release in 14 of 15 dataset and feature-budget combinations. Corel5k at 60% was the exception. At 30%, the average gains over the previous ranking reselected for that budget were 0.0065 Macro-F1 and 0.0074 Micro-F1. See [the paired comparisons](BENCHMARKS.md) for full-feature controls, timing and limitations.
+
+## Code guide
+
+| Entry point | Purpose |
+| --- | --- |
+| [READER](READER.m) · [READERalg1](READERalg1.m) | Algorithm 2 with configurable initialization and checkpoints, or Algorithm 1 with the joint constraint |
+| [READER_fit](READER_fit.m) · [READER_predict](READER_predict.m) | Train once and predict on unseen rows |
+| [benchmark_features](benchmark_features.m) | Compare ranked prefixes with random subsets and all columns |
+| [benchmark_reader](benchmark_reader.m) · [benchmark_speed](benchmark_speed.m) | Compare prediction workflows or time the original solver |
+| [func/BR.m](func/BR.m) · [eval](eval/) | Binary relevance and F1 metrics |
+| [private](private/) · [tests](tests/) | Internal selection routines and regression tests |
+
+The original third-party code in `func/dr` and `func/liblinear` is retained for compatibility. The native workflow adds only the directories it needs. To use an external LIBLINEAR build, put compatible `libtrain` and `libpredict` binaries on the path and pass `struct('backend','liblinear')` to `BR`.
 
 ## Citation
 

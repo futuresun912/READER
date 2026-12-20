@@ -1,7 +1,7 @@
 function [idF,stats] = READER(Xw,X,Y,opts)
 %READER Rank features by Algorithm 2 of Sun, Kudo and Kimura (2017).
 %   order = READER(Xw,X,Y,opts) takes all TRAINING rows Xw, labeled rows
-%   X and a labels-by-labeled-rows matrix Y. Use 0/1 labels as in the demo.
+%   X and a labels-by-labeled-rows matrix Y. Use 0/1 or -1/+1 labels.
 %   Select columns order(1:m). All outputs refer to the original columns.
 %
 %   alpha=1, beta=.1, gamma=10, k=.1 (fraction of labels), p=5 neighbors.

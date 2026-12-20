@@ -1,7 +1,7 @@
-function [Xw,X,Y,o] = reader_options(Xw,X,Y,o)
+function [Xw,X,Y,o,signed] = reader_options(Xw,X,Y,o)
 %READER_OPTIONS Validate the shared READER inputs and fill missing options.
 % Xw and X have samples in rows. Each column of Y labels one row of X.
-% Preserve sparse storage and label values when converting to double.
+% Convert signed targets to indicator vectors before constructing graphs.
 
 if nargin < 4, o = struct(); end
 if ~isstruct(o) || ~isscalar(o)
@@ -10,6 +10,7 @@ end
 Xw = checkMatrix(Xw,'Xw');
 X = checkMatrix(X,'X');
 Y = checkMatrix(Y,'Y');
+[Y,signed] = reader_labels(Y);
 if size(X,1) > size(Xw,1) || size(X,2) ~= size(Xw,2) || size(Y,2) ~= size(X,1)
     error('READER:Dimensions','Expected Xw (N by d), X (n by d), Y (L by n) and n <= N.');
 end
@@ -18,6 +19,10 @@ defaults = struct('alpha',1,'beta',0.1,'gamma',10,'k',0.1,'p',5, ...
     'maxIt',100,'epsIt',1e-3,'sigma',sqrt(2),'seed',[],'verbose',false, ...
     'init','random','W0',[],'checkpoints',[],'stopFcn',[]);
 names = fieldnames(defaults);
+unknown = setdiff(fieldnames(o),names);
+if ~isempty(unknown)
+    error('READER:Options','Unknown solver option "%s".',unknown{1});
+end
 for j = 1:numel(names)
     key = names{j};
     if ~isfield(o,key), o.(key) = defaults.(key); end

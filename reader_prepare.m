@@ -38,6 +38,8 @@ values = zeros(o.maxIt,1);
 orders = zeros(d,numel(o.checkpoints));
 saved = 0;
 status = 'maxIter';
+% Fixed-budget rank-only calls need no intermediate objective products.
+trackObjective = nargout>1 || o.epsIt>0 || ~isempty(o.stopFcn);
 for it = 1:o.maxIt
     if o.gamma>0
         V = (T+spdiags(h,0,n,n)) \ bsxfun(@times,h,XW);
@@ -63,6 +65,12 @@ for it = 1:o.maxIt
     projected = o.alpha^2*norm2;
     h = 0.5./sqrt(residual+eps);
     g = 0.5./sqrt(projected+eps);
+    if ~trackObjective && it<o.maxIt
+        if any(~isfinite(residual)) || any(~isfinite(projected))
+            error('READER:Numerics','Nonfinite row norm. Check the feature scales and penalties.');
+        end
+        continue
+    end
     value = sum(sqrt(residual))+sum(sqrt(projected));
     if o.beta>0, value = value+sum(sum(W.*(G*W))); end
     if o.gamma>0, value = value+sum(sum(V.*(T*V))); end

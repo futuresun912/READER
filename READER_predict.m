@@ -8,6 +8,9 @@ if ~(isnumeric(X)||islogical(X)) || ~isreal(X) || ~ismatrix(X) || ...
 end
 Z = reader_transform(double(X(:,model.columns)),model.transform);
 scores = bsxfun(@plus,Z*model.classifier.weights,model.classifier.bias)';
+if any(~isfinite(scores(:)))
+    error('READER:Numerics','Nonfinite decision values. Check the input scale.');
+end
 pred = reader_decide(scores,model.threshold,model.atLeastOne,model.classifier.seenPositive);
 if model.classifier.signed, pred = 2*pred-1; end
 end
