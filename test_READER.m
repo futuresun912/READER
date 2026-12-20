@@ -14,7 +14,79 @@ test_BR;
 test_reader_fit(withOptuna);
 test_reader_benchmark;
 testCalibration;
+testClaims;
 fprintf('READER tests passed.\n');
+end
+
+function testClaims()
+% The feature budget applies before every prediction transform.
+rng(613,'twister');
+data = rand(80,11);
+target = double(data(:,1:6)>.6)';
+X = data(1:40,:);
+Y = target(:,1:40);
+U = data(41:60,:);
+T = data(61:end,:);
+for budget = [1 4 size(X,2)]
+    [model,r] = READER_fit(X,Y,U,struct('numFeatures',budget));
+    cols = model.columns;
+    assert(isequal(cols,r.order(1:budget)));
+    assert(size(model.classifier.weights,1)==budget);
+    [p,s] = READER_predict(model,T);
+    [q,t] = READER_predict(model,T(:,cols),'selected');
+    assert(isequal(p,q) && isequal(s,t));
+    if budget<size(X,2)
+        changed = T;
+        changed(:,setdiff(1:size(X,2),cols)) = -100;
+        [q,t] = READER_predict(model,changed);
+        assert(isequal(p,q) && isequal(s,t));
+    end
+end
+for count = {0,1.5,12,[]}
+    expectError(@() READER_fit(X,Y,U,struct('numFeatures',count{1})));
+end
+expectError(@() READER_fit(X,Y,U,struct('dim',.5,'numFeatures',5)));
+expectError(@() READER_predict(model,T(:,2:end),'selected'));
+expectError(@() READER_predict(model,T,'guess'));
+
+% The relaxed problem admits a completely uninformative zero solution.
+o = struct('k',.5,'maxIt',2,'W0',zeros(size(X,2),3));
+[~,zero] = READER([X;U],X,Y,o);
+assert(zero.relaxedGap==0 && ~any(zero.W(:)) && ~any(zero.V(:)));
+[~,fixed] = READER([X;U],X,Y,struct('gamma',0,'maxIt',1));
+assert(isempty(fixed.relaxedGap) && isequal(fixed.V,Y'));
+
+file = [tempname '.mat'];
+cleanup = onCleanup(@() delete(file)); %#ok<NASGU>
+save(file,'data','target','-v7');
+before = rng;
+saved = path;
+study = benchmark_claims(file);
+assert(isequal(before,rng) && strcmp(saved,path));
+assert(study.steps==1 && numel(study.folds)==1);
+residual = study.folds.normalization;
+assert(residual.joint<1e-8 && residual.features+residual.labels>=1-1e-8);
+assert(numel(study.trace.objective)==3 && study.trace.relaxedGap==study.trace.objective(end));
+assert(all(diff(study.trace.objective)<=1e-9));
+assert(all(arrayfun(@(r) numel(r.columns)==3,study.folds.algorithms)));
+ablation = benchmark_ablation(file,1);
+assert(isequal(before,rng) && strcmp(saved,path));
+assert(isequal(size(ablation.metrics),[2 8]) && all(isfinite(ablation.metrics(:))));
+assert(isequal(size(ablation.columns),[3 8]) && strcmp(ablation.names{1},'full'));
+ranked = READER_select(data(ablation.labeled,:),target(:,ablation.labeled), ...
+    data(ablation.unlabeled,:),ablation.seed);
+assert(isequal(ablation.columns(:,1),ranked(1:3)));
+assert(numel(ablation.permuted)==round(.2*numel(ablation.labeled)));
+disp('READER feature budgets and solver diagnostics passed.');
+end
+
+function expectError(call)
+try
+    call();
+catch
+    return
+end
+error('test:MissingError','Expected invalid arguments to be rejected.');
 end
 
 function testCalibration()

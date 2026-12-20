@@ -4,10 +4,11 @@ function [model,report] = READER_fit(X,Y,U,opts)
 %   labels-by-samples Y and unlabeled training rows U (or []). Test rows
 %   never enter this function. Use READER_predict(model,Xtest) to predict.
 %
-%   opts.dim     Fraction of original features retained (default 0.6).
-%   opts.seed    Seed for the grouped inner holdout (default 2017).
-%   opts.search  Compare four rankings with a fixed classifier (false).
-%   opts.trials  Extra Optuna proposals (0). Positive values enable search.
+%   opts.dim          Retained fraction, rounded to nearest (default 0.6).
+%   opts.numFeatures  Exact positive integer count, mutually exclusive with dim.
+%   opts.seed         Seed for the grouped inner holdout (default 2017).
+%   opts.search       Compare four rankings with a fixed classifier (false).
+%   opts.trials       Extra Optuna proposals (0). Positive values enable search.
 %
 %   By default READER_select determines one order for every budget.
 %   Classifier calibration cannot change this order. With search enabled,
@@ -18,6 +19,11 @@ opts = fitOptions(opts);
 [X,Y,U,signed] = reader_training(X,Y,U);
 Y = full(Y);
 m = max(1,round(opts.dim*size(X,2)));
+if isfield(opts,'numFeatures')
+    validateattributes(opts.numFeatures,{'numeric'}, ...
+        {'scalar','real','integer','positive','<=',size(X,2)},mfilename,'numFeatures');
+    m = double(opts.numFeatures);
+end
 previousPath = path;
 root = fileparts(mfilename('fullpath'));
 restore = onCleanup(@() path(previousPath)); %#ok<NASGU>
@@ -55,8 +61,12 @@ end
 
 function opts = fitOptions(opts)
 defaults = struct('dim',0.6,'seed',2017,'trials',0,'search',false);
-if ~isstruct(opts) || ~isscalar(opts) || ~isempty(setdiff(fieldnames(opts),fieldnames(defaults)))
-    error('READER:Options','READER_fit accepts only dim, seed, trials and search.');
+allowed = [fieldnames(defaults); {'numFeatures'}];
+if ~isstruct(opts) || ~isscalar(opts) || ~isempty(setdiff(fieldnames(opts),allowed))
+    error('READER:Options','READER_fit accepts dim, numFeatures, seed, trials and search.');
+end
+if isfield(opts,'numFeatures') && isfield(opts,'dim')
+    error('READER:Options','Supply either numFeatures or dim.');
 end
 for name = fieldnames(defaults)'
     key = name{1};

@@ -5,7 +5,7 @@
 
 **Robust Semi-Supervised Multi-Label Dimension Reduction** ranks original input columns using labeled and unlabeled training rows. Compute one ranking, choose how many columns to retain, and use them with any classifier.
 
-[Results and protocol](BENCHMARKS.md) · [Fold-level data](benchmark_folds.csv) · [Original release](https://github.com/futuresun912/READER/tree/d678c9ba9c021d58a8dc588bd615e5c0a4599e63)
+[Paper claims and checks](CLAIMS.md) · [Results and protocol](BENCHMARKS.md) · [Fold-level data](benchmark_folds.csv) · [Original release](https://github.com/futuresun912/READER/tree/d678c9ba9c021d58a8dc588bd615e5c0a4599e63)
 
 ## Quick start
 
@@ -51,6 +51,14 @@ f1 = Evaluation(pred,Ytest);  % [Macro-F1; Micro-F1]
 
 The default fit uses the same feature order as `READER_select` with the same seed. It selects linear SVM settings and thresholds on a grouped holdout inside the labeled training budget, then refits. It needs at least two distinct labeled inputs. Save `model` for inference. Predictions and signed margins have shape L × t.
 
+For an exact count, replace `dim` with `numFeatures`. The fractional option rounds to the nearest column, keeping at least one. After fitting, only the chosen raw columns are needed in `model.columns` order.
+
+```matlab
+model = READER_fit(X,Y,U,struct('numFeatures',m));
+Z = Xtest(:,model.columns);
+[pred,scores] = READER_predict(model,Z,'selected');
+```
+
 Set `opts.search = true` to compare four ranking configurations using a fixed classifier before calibration. For additional Optuna proposals, set `opts.trials = 5` and install `optuna==4.5.0` for `python3` (`python` on Windows). Run `test_READER(true)` to check the optional bridge.
 
 ## Results at a glance
@@ -64,6 +72,7 @@ With fixed linear SVMs, the new ranking improved both mean F1 measures over the 
 | [READER](READER.m) · [READERalg1](READERalg1.m) | Algorithm 2 with configurable initialization and checkpoints, or Algorithm 1 with the joint constraint |
 | [READER_fit](READER_fit.m) · [READER_predict](READER_predict.m) | Train once and predict on unseen rows |
 | [benchmark_features](benchmark_features.m) | Compare ranked prefixes with random subsets and all columns |
+| [benchmark_claims](benchmark_claims.m) · [benchmark_ablation](benchmark_ablation.m) | Check solver constraints, objective traces and feature ranking controls |
 | [benchmark_reader](benchmark_reader.m) · [benchmark_speed](benchmark_speed.m) | Compare prediction workflows or time the original solver |
 | [func/BR.m](func/BR.m) · [eval](eval/) | Binary relevance and F1 metrics |
 | [private](private/) · [tests](tests/) | Internal selection routines and regression tests |

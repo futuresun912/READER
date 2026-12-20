@@ -7,6 +7,8 @@ function [idF,stats] = READERalg1(Xw,X,Y,opts)
 %   [idF,stats] also returns W, V, scores, objective, iterations and status.
 %   This solver uses the joint constraint U'*E*U = I of Eq. (13), with
 %   U = [W; V]. Both graphs contribute degrees to E, even at zero penalty.
+%   stats.normalization reports Frobenius residuals for the joint constraint
+%   and both separate constraints from Eq. (7). They differ in general.
 %   The requested number of directions must fit the numerical rank of E.
 %   The generalized eigenproblem is larger than the systems in READER.
 
@@ -57,6 +59,13 @@ scores2 = sum(W.^2,2);
 if nargout > 1
     stats = struct('iterations',t,'objective',objective(1:t),'status',status, ...
         'scores',sqrt(scores2),'W',W,'V',V);
+    % The two separate Gram matrices sum to the joint Gram matrix.
+    Z = Xw*W;
+    featureGram = Z' * bsxfun(@times,dx,Z);
+    labelGram = V' * bsxfun(@times,dy,V);
+    I = eye(o.rank);
+    stats.normalization = struct('joint',norm(featureGram+labelGram-I,'fro'), ...
+        'features',norm(featureGram-I,'fro'),'labels',norm(labelGram-I,'fro'));
 end
 if o.verbose
     fprintf('READERalg1 %s after %d updates, objective %.8g\n',status,t,objective(t));

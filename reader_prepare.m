@@ -97,6 +97,10 @@ if nargout>1
     stats = struct('iterations',it,'status',status,'objective',values(1:it), ...
         'scores',sqrt(norm2),'W',W,'V',V,'initialization',start, ...
         'checkpoints',o.checkpoints(1:saved),'orders',orders(:,1:saved),'dual',dual);
+    % All terms are nonnegative and vanish together at W = V = 0
+    % when V is free. With fixed labels, this argument no longer applies.
+    stats.relaxedGap = [];
+    if o.gamma>0, stats.relaxedGap = value; end
 end
 if o.verbose
     fprintf('READER %s after %d updates, objective %.8g\n',status,it,value);
