@@ -19,7 +19,7 @@ X(:,end) = 0;
 Y = double([X(:,1:3)>.5 true(32,1) false(32,1)])';
 U = rand(17,9);
 T = rand(10,9);
-opt = struct('seed',12,'dim',0.5);
+opt = struct('seed',12,'dim',0.5,'search',true);
 if withOptuna, opt.trials = 4; end
 state = rng;
 before = path;
@@ -29,7 +29,7 @@ assert(isequal(sort([r.training;r.validation]),(1:32)'));
 assert(isempty(intersect(X(r.training,:),X(r.validation,:),'rows')));
 assert(numel(m.columns)==5 && numel(unique(m.columns))==5);
 assert(numel(r.ranks)==4+4*double(withOptuna));
-assert(r.totalSteps==sum(arrayfun(@(s) s.options.maxIt,r.ranks))-2+r.refitSteps);
+assert(r.totalSteps==sum(arrayfun(@(s) s.options.maxIt,r.ranks))+r.refitSteps);
 assert(r.svmFits==numel(r.ranks)+numel(r.classifiers));
 [~,idx] = max([r.ranks.quality]);
 assert(idx==r.bestRank);
@@ -38,7 +38,9 @@ assert(idx==r.bestClassifier);
 if withOptuna
     assert(isequal(r.history,[r.ranks(5:end).quality]));
 end
-% Replay every inner ranking without the shared graph or warm path.
+% Rank search always evaluates the raw, uncalibrated classifier.
+assert(all([r.ranks.threshold]==0) && ~any([r.ranks.atLeastOne]));
+% Replay every inner ranking without the shared graph.
 a = r.training;
 v = r.validation;
 for i = 1:numel(r.ranks)
@@ -61,7 +63,31 @@ assert(norm(direct-s,'fro')<1e-9);
 assert(isequal(p,reader_decide(direct,m.threshold,m.atLeastOne,any(Y>0,2))));
 assert(isequal(reader_decide([-1;-1],0,true,[false;true]),[0;1]));
 assert(isequal(reader_decide([-1;-1],0,true,[false;false]),[0;0]));
+[plain,report] = READER_fit(X,Y,U,struct('seed',12));
+[order,cfg] = READER_select(X,Y,U,12);
+assert(isequal(report.order,order) && isequal(plain.ranking,cfg));
+assert(isequal(plain.columns,order(1:numel(plain.columns))));
+assert(numel(report.ranks)==1 && report.totalSteps==4);
+assert(isequal(order,READER_select(sparse(X),sparse(2*Y-1),sparse(U),12)));
+assert(isequal(order,READER([X;U],X,2*Y-1,cfg)));
 signed = READER_fit(X,2*Y-1,U,struct('seed',12));
+assert(isequal(READER_predict(signed,T),2*READER_predict(plain,T)-1));
+% Duplicating validation rows in U cannot affect inner selection.
+copy = X(report.validation(1),:);
+[~,rep] = READER_fit(X,Y,[U;copy;copy],struct('seed',12));
+assert(isequal(rep.excludedUnlabeled(:),[18;19]));
+assert(isequal(rep.ranks,report.ranks) && isequal(rep.classifiers,report.classifiers));
+assert(isequal(reader_decide([0 1;0 -1],[-.5;.5],false,[true;true]),[1 1;0 0]));
+bad = plain;
+bad.classifier.weights(:) = realmax;
+bad.transform = struct('kind','raw');
+mustFail(@() READER_predict(bad,2*ones(1,size(X,2))));
+mustFail(@() READER_fit(X,Y,zeros(10,0)));
+mustFail(@() READER_select(X,Y,NaN(size(U))));
+mustFail(@() READER_select(X,[-ones(1,32);Y],U));
+mustFail(@() READER_select(X,Y,U,-1));
+mustFail(@() READER_fit(X,Y,U,struct('search',2)));
+mustFail(@() READER(X,X,Y,struct('maxIT',3)));
 assert(all(ismember(reshape(READER_predict(signed,T),[],1),[-1 1])));
 constant = READER_fit(X,zeros(1,32),[]);
 assert(~any(READER_predict(constant,T)));

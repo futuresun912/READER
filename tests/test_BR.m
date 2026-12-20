@@ -29,6 +29,21 @@ for A = {X, [X X X X zeros(8,1)]}
         checkOptimality(A{1},Y(1:2,:),opts);
     end
 end
+% Tall, low-density data exercise the sparse path and shared Gram cache.
+% A single label uses the same solver without the cache.
+rows = (1:72)';
+A = full(sparse(rows,mod(7*rows,40)+1,1+double(rows>40),72,52));
+labels = mod((1:8)'*(1:72),19)<3;
+for power = [0 .5]
+    opts = struct('C',1.3,'classPower',power);
+    checkOptimality(A,labels,opts);
+    [~,joint] = BR(A,labels,A,opts);
+    if power==0
+        assert(sum((2*labels(1,:)-1).*joint(1,:)<1) < size(A,2));
+    end
+    [~,singleLabel] = BR(sparse(A),labels(1,:),A,opts);
+    assert(max(abs(joint(1,:)-singleLabel))<1e-9);
+end
 % A sparse system beyond the direct solve cutoff has a closed form.
 [p0,z0] = BR(speye(2050),mod(1:2050,2),speye(5,2050));
 assert(isequal(p0,[1 0 1 0 1]) && max(abs(abs(z0)-2/3))<1e-9);

@@ -17,6 +17,8 @@ for d = [5 12]
                 o.init = 'ridge'; % Explicit coefficients take precedence.
             end
             [W,V,history,ranks] = reference(Xw,X,Y,o);
+            % The rank-only fixed budget skips intermediate diagnostics.
+            assert(isequal(READER(Xw,X,Y,o),ranks(:,end)));
             for useSparse = [false true]
                 if useSparse
                     [order,s] = READER(sparse(Xw),sparse(X),sparse(Y),o);
