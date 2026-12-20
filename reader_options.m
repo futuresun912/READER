@@ -16,7 +16,7 @@ if size(X,1) > size(Xw,1) || size(X,2) ~= size(Xw,2) || size(Y,2) ~= size(X,1)
 end
 
 defaults = struct('alpha',1,'beta',0.1,'gamma',10,'k',0.1,'p',5, ...
-    'maxIt',100,'epsIt',1e-3,'sigma',sqrt(2),'seed',[],'verbose',false, ...
+    'ridgeScale',0.1,'maxIt',100,'epsIt',1e-3,'sigma',sqrt(2),'seed',[],'verbose',false, ...
     'init','random','W0',[],'checkpoints',[],'stopFcn',[]);
 names = fieldnames(defaults);
 unknown = setdiff(fieldnames(o),names);
@@ -28,13 +28,16 @@ for j = 1:numel(names)
     if ~isfield(o,key), o.(key) = defaults.(key); end
 end
 
-for name = {'alpha','beta','gamma','k','p','maxIt','epsIt','sigma'}
+for name = {'alpha','beta','gamma','k','p','maxIt','epsIt','sigma','ridgeScale'}
     key = name{1};
     validateattributes(o.(key),{'numeric'},{'real','scalar','finite'},mfilename,key);
     o.(key) = full(double(o.(key)));
 end
 if o.alpha <= 0 || o.sigma <= 0 || o.beta < 0 || o.gamma < 0 || o.epsIt < 0
     error('READER:Options','Use positive alpha and sigma and nonnegative beta, gamma and epsIt.');
+end
+if o.ridgeScale<=0
+    error('READER:Options','ridgeScale must be strictly positive.');
 end
 if o.k <= 0 || o.k > 1
     error('READER:Options','k must be a proportion in (0,1].');

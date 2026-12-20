@@ -1,11 +1,16 @@
-function W = reader_proxy(X,R,kind)
+function W = reader_proxy(X,R,kind,ridgeScale)
 %READER_PROXY Training-only ridge or approximate lasso initialization.
 [n,d] = size(X);
 energy = full(sum(sum(X.^2)));
 W = zeros(d,size(R,2));
 if energy==0, return; end
 if strcmp(kind,'ridge')
-    lambda = 0.1*energy/min(n,d);
+    if nargin<4, ridgeScale = 0.1; end
+    validateattributes(ridgeScale,{'numeric'},{'real','scalar','positive','finite'});
+    lambda = full(double(ridgeScale))*energy/min(n,d);
+    if ~isfinite(lambda) || lambda==0
+        error('READER:RidgeScale','Rescale the design or the ridge penalty.');
+    end
     if n<d
         W = X'*((X*X'+lambda*speye(n))\R);
     else

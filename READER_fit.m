@@ -7,11 +7,13 @@ function [model,report] = READER_fit(X,Y,U,opts)
 %   opts.dim          Retained fraction, rounded to nearest (default 0.6).
 %   opts.numFeatures  Exact positive integer count, mutually exclusive with dim.
 %   opts.seed         Seed for the grouped inner holdout (default 2017).
+%   opts.ridgeScale   Positive relative ridge penalty (default 0.1). Use
+%                     'auto' to compare 0.1 and 1 on inner validation.
 %   opts.search       Compare four rankings with a fixed classifier (false).
 %   opts.trials       Extra Optuna proposals (0). Positive values enable search.
 %
 %   By default READER_select determines one order for every budget.
-%   Classifier calibration cannot change this order. With search enabled,
+%   Classifier calibration cannot change this order. With search or automatic scaling,
 %   the ranking objective uses raw columns, unweighted SVMs and cutoff 0.
 if nargin<4, opts = struct(); end
 if nargin<3, U = []; end
@@ -29,14 +31,11 @@ root = fileparts(mfilename('fullpath'));
 restore = onCleanup(@() path(previousPath)); %#ok<NASGU>
 addpath(fullfile(root,'func'),fullfile(root,'eval'));
 
-[train,val] = partition(X,opts.seed);
+[train,val,keep] = reader_holdout(X,U,opts.seed);
 A = X(train,:);
 B = X(val,:);
 YA = Y(:,train);
 YB = Y(:,val);
-% A copy of a validation example may also occur in the unlabeled pool.
-keep = true(size(U,1),1);
-if ~isempty(U), keep = ~ismember(U,B,'rows'); end
 [ranks,best,selected,scores,history,steps] = ...
     reader_search(A,YA,U(keep,:),B,YB,m,opts);
 
@@ -60,10 +59,10 @@ report = struct('training',find(train),'validation',find(val), ...
 end
 
 function opts = fitOptions(opts)
-defaults = struct('dim',0.6,'seed',2017,'trials',0,'search',false);
+defaults = struct('dim',0.6,'seed',2017,'ridgeScale',0.1,'trials',0,'search',false);
 allowed = [fieldnames(defaults); {'numFeatures'}];
 if ~isstruct(opts) || ~isscalar(opts) || ~isempty(setdiff(fieldnames(opts),allowed))
-    error('READER:Options','READER_fit accepts dim, numFeatures, seed, trials and search.');
+    error('READER:Options','READER_fit accepts dim, numFeatures, ridgeScale, seed, trials and search.');
 end
 if isfield(opts,'numFeatures') && isfield(opts,'dim')
     error('READER:Options','Supply either numFeatures or dim.');
@@ -78,22 +77,17 @@ validateattributes(opts.dim,{'numeric'},{'scalar','real','positive','<=',1});
 if ~(islogical(opts.search) && isscalar(opts.search))
     validateattributes(opts.search,{'numeric'},{'scalar','real','integer','>=',0,'<=',1});
 end
+if isequal(opts.ridgeScale,'auto') || (isstring(opts.ridgeScale) && ...
+        isscalar(opts.ridgeScale) && strcmp(opts.ridgeScale,'auto'))
+    opts.ridgeScale = 'auto';
+else
+    validateattributes(opts.ridgeScale,{'numeric'},{'real','scalar','positive','finite'});
+    opts.ridgeScale = full(double(opts.ridgeScale));
+end
 opts.seed = double(opts.seed);
 opts.trials = double(opts.trials);
 opts.dim = double(opts.dim);
 opts.search = opts.search || opts.trials>0;
-end
-
-function [train,val] = partition(X,seed)
-[~,~,group] = unique(X,'rows');
-n = max(group);
-if n<2, error('READER:Split','Need at least two distinct labeled training rows.'); end
-old = rng;
-reset = onCleanup(@() rng(old)); %#ok<NASGU>
-rng(seed,'twister');
-order = randperm(n);
-val = ismember(group,order(1:max(1,round(n/4))));
-train = ~val;
 end
 
 function [classifiers,winner] = chooseClassifier(A,YA,B,YB,firstScores)

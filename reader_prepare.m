@@ -125,7 +125,7 @@ if ~strcmp(start,'random')
     response = zeros(size(y,1),k);
     q = min(size(P,2),k);
     response(:,1:q) = y*P(:,1:q);
-    W = reader_proxy(X,response,start);
+    W = reader_proxy(X,response,start,o.ridgeScale);
     if any(W(:)), return; end
     start = 'random fallback';
 end
