@@ -5,7 +5,7 @@
 
 **Robust Semi-Supervised Multi-Label Dimension Reduction** ranks original input columns using labeled and unlabeled training rows. Compute one ranking, choose how many columns to retain, and use them with any classifier.
 
-[Paper claims and checks](CLAIMS.md) · [Results and protocol](BENCHMARKS.md) · [Fold-level data](benchmark_folds.csv) · [Original release](https://github.com/futuresun912/READER/tree/d678c9ba9c021d58a8dc588bd615e5c0a4599e63)
+[Table 2 comparison](PAPER.md) · [Paper claims and checks](CLAIMS.md) · [Results and protocol](BENCHMARKS.md) · [Fold-level data](benchmark_folds.csv) · [Original release](https://github.com/futuresun912/READER/tree/d678c9ba9c021d58a8dc588bd615e5c0a4599e63)
 
 ## Quick start
 
@@ -72,6 +72,7 @@ With fixed linear SVMs, the new ranking improved both mean F1 measures over the 
 | [READER](READER.m) · [READERalg1](READERalg1.m) | Algorithm 2 with configurable initialization and checkpoints, or Algorithm 1 with the joint constraint |
 | [READER_fit](READER_fit.m) · [READER_predict](READER_predict.m) | Train once and predict on unseen rows |
 | [benchmark_features](benchmark_features.m) | Compare ranked prefixes with random subsets and all columns |
+| [benchmark_paper](benchmark_paper.m) | Compare fixed and calibrated predictions using 60% of features at three labeled fractions |
 | [benchmark_claims](benchmark_claims.m) · [benchmark_ablation](benchmark_ablation.m) | Check solver constraints, objective traces and feature ranking controls |
 | [benchmark_reader](benchmark_reader.m) · [benchmark_speed](benchmark_speed.m) | Compare prediction workflows or time the original solver |
 | [func/BR.m](func/BR.m) · [eval](eval/) | Binary relevance and F1 metrics |
