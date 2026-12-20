@@ -1,9 +1,11 @@
 function [ranks,best,selected,scores,history,steps] = reader_search(A,YA,U,B,YB,m,opts)
 %READER_SEARCH Compare rankings before any classifier calibration.
 % Every candidate uses the same graphs, feature budget and raw SVM.
-config = reader_preset(opts.seed);
+scales = opts.ridgeScale;
+if isequal(scales,'auto'), scales = [0.1 1]; end
+presets = numel(scales);
 grid = [1 .1 .1 .5 3 2; 1 .1 10 .5 2 2; 1 .1 10 .1 1 8];
-count = 1 + size(grid,1)*opts.search;
+count = presets + size(grid,1)*opts.search;
 history = zeros(1,opts.trials);
 [pool,A,YA,defaults] = reader_options([A;U],A,YA);
 solve = reader_prepare(pool,A,YA,defaults);
@@ -12,10 +14,19 @@ records = cell(1,count+opts.trials);
 best = 1;
 steps = 0;
 for i = 1:numel(records)
-    if i>count
+    % Automatic scaling adds one preset. Extra grid and Optuna candidates
+    % still use the first scale. Every comparison uses the same split.
+    scale = scales(1);
+    if i<=presets
+        config = reader_preset(opts.seed);
+        scale = scales(i);
+    elseif i<=count
+        config = rankingOptions(grid(i-presets,:),opts.seed);
+    else
         config = rankingOptions(propose(opts.seed,history(1:i-count-1)),opts.seed);
-    elseif i>1
-        config = rankingOptions(grid(i-1,:),opts.seed);
+    end
+    if strcmp(config.init,'ridge') && scale~=0.1
+        config.ridgeScale = scale;
     end
     solver = defaults;
     for name = fieldnames(config)'
