@@ -1,6 +1,7 @@
 function study = demo()
 %DEMO Compare READER with random subsets and all features on Enron.
 % Use benchmark_reader('data/enron.mat') for the calibrated model.
+scope = setup_READER(); %#ok<NASGU>
 root = fileparts(mfilename('fullpath'));
 study = benchmark_features(fullfile(root,'data','enron.mat'));
 fprintf('\nEnron | 5 grouped folds | 30%% labeled | fixed linear SVMs\n');

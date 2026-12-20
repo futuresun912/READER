@@ -1,22 +1,39 @@
 function test_READER(withOptuna)
 %TEST_READER Run the portable test suite. Pass true to also check Optuna.
 if nargin<1, withOptuna = false; end
-root = fileparts(mfilename('fullpath'));
-saved = path;
 state = rng;
-resetPath = onCleanup(@() path(saved)); %#ok<NASGU>
 resetRng = onCleanup(@() rng(state)); %#ok<NASGU>
-addpath(fullfile(root,'func'),fullfile(root,'eval'),fullfile(root,'tests'));
+testEntryPoints;
+scope = setup_READER(); %#ok<NASGU>
 test_reader_graph;
 test_reader_solver;
 test_reader_alg1;
 test_BR;
 test_reader_fit(withOptuna);
 test_reader_benchmark;
+test_stability;
 testCalibration;
 testRidgeScale;
 testClaims;
 fprintf('READER tests passed.\n');
+end
+
+function testEntryPoints()
+% Core calls must work from the repository root without a prior setup.
+rng(212,'twister');
+before = path;
+X = rand(40,8);
+Y = double(X(:,1:4)>.5)';
+U = rand(9,8);
+[order,cfg] = READER_select(X,Y,U);
+assert(numel(READER_stable(X,Y,U))==size(X,2));
+assert(isequal(order,READER([X;U],X,Y,cfg)));
+m = READER_fit(X,Y,U);
+assert(isequal(m.columns,order(1:5)));
+assert(isequal(READER_predict(m,X),READER_predict(m,X(:,m.columns),'selected')));
+assert(numel(READERalg1([X;U],X,Y,struct('maxIt',1)))==size(X,2));
+expectError(@() READER_select(X,Y(1,2:end),U));
+assert(strcmp(path,before));
 end
 
 function testClaims()

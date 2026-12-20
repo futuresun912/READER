@@ -4,6 +4,7 @@ function [pred,scores] = READER_predict(model,X,layout)
 % columns. By default, X has the original width and column order.
 % READER_predict(model,Z,'selected') accepts only the chosen columns.
 % Supply Z in model.columns order, before any classifier transform.
+scope = setup_READER('core'); %#ok<NASGU>
 if nargin<3, layout = 'full'; end
 if isa(layout,'string') && isscalar(layout), layout = char(layout); end
 if ~ischar(layout) || ~isrow(layout) || ~any(strcmp(layout,{'full','selected'}))

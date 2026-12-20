@@ -18,7 +18,8 @@ function [idF,stats] = READER(Xw,X,Y,opts)
 %   'converged' means the objective change met epsIt. With gamma > 0,
 %   W = V = 0 minimizes the relaxed objective. stats.relaxedGap reports
 %   the final objective minus this minimum, or [] for fixed labels.
-%   See CLAIMS.md for the difference from the constrained problem.
+%   See docs/CLAIMS.md for the difference from the constrained problem.
+scope = setup_READER('core'); %#ok<NASGU>
 if nargin<4, opts = struct(); end
 [Xw,X,Y,o] = reader_options(Xw,X,Y,opts);
 solve = reader_prepare(Xw,X,Y,o);

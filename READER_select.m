@@ -6,10 +6,11 @@ function [order,config] = READER_select(X,Y,U,seed,ridgeScale)
 %   A fourth argument seeds the fallback for a degenerate warm start.
 %
 %   The fifth argument sets the relative ridge penalty (default 0.1).
-%   Use 1 for stronger shrinkage. See RANKING.md for paired tests.
+%   Use 1 for stronger shrinkage. See docs/RANKING.md for paired tests.
 %   Keep order(1:m) for any desired feature count m. The second output
 %   gives the exact options for READER([X;U],X,Y,config). Use READER
 %   directly to change the optimization parameters. See also READER_fit.
+scope = setup_READER('core'); %#ok<NASGU>
 if nargin<3, U = []; end
 if nargin<4, seed = 2017; end
 validateattributes(seed,{'numeric'},{'scalar','real','integer','>=',0,'<=',2^32-1});
