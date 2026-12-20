@@ -1,6 +1,6 @@
 # READER paper checks
 
-[Paper](https://doi.org/10.1587/transinf.2017EDP7184) · [Code guide](README.md) · [Benchmark protocol and data](BENCHMARKS.md)
+[Paper](https://doi.org/10.1587/transinf.2017EDP7184) · [Code guide](../README.md) · [Benchmark protocol and data](BENCHMARKS.md)
 
 READER selects a shared subset of original features for multi-label prediction. The code implements both optimization algorithms from Section 4. The two algorithms handle the constraints differently. Neither certifies a global solution of the separately constrained problem in Eq. (7).
 
@@ -8,17 +8,17 @@ READER selects a shared subset of original features for multi-label prediction. 
 
 | Claim | Implementation and check | Interpretation |
 | --- | --- | --- |
-| Joint selection, Section 3.2 | [READER](READER.m) and [READERalg1](READERalg1.m) sort the rows of W by decreasing Euclidean norm. [READER_fit](READER_fit.m) retains the first m indices before any classifier preprocessing. | The row penalty encourages small norms. The top-m rule enforces an exact input budget. W can remain dense. |
-| Unlabeled data and label structure, Eqs. (3)–(7) | [reader_graph](reader_graph.m) builds sparse unnormalized Laplacians. The feature graph uses all training inputs. Only labeled rows enter the label graph. [Graph tests](tests/test_reader_graph.m) compare with direct distances. | Both graphs use a union of Euclidean neighbor lists, excluding self and preferring smaller indices on exact ties. Heat weights use exp(−distance²/σ²). The historical default is σ = √2. Set `sigma=1` for the paper. Cosine weights use binary label indicators, with zero weight for a zero vector. |
-| Joint ℓ₂,₁ loss and regularization | Both solvers start with identity weights. Each residual row of XW − V and each row of αW gets weight 1/(2√(squared norm + eps)). [Reference updates](tests/test_reader_solver.m) check both graph terms, W, V, scores and objectives. | Large residuals receive less weight. The reported objective uses unsmoothed norms. Downweighting alone gives no guarantee of better test F1. |
-| Latent labels, Eq. (17) | [reader_prepare](reader_prepare.m) solves for V using the previous W, then solves for W using the new V. For γ = 0 it fixes V to the transposed indicator matrix as in Section 5.2. | The initial W is random by default in `READER`. [READER_select](READER_select.m) uses a ridge start on centered label components and two updates. Its latent width is 90% of the label count rounded to at least one, which can equal the full count. |
-| Prediction, Section 5.1 | [BR](func/BR.m) trains binary relevance SVMs on selected raw columns in the fixed-classifier comparisons. [Evaluation](eval/Evaluation.m) returns Macro-F1 and Micro-F1. | The optional linear label-space extension in Eq. (8) is outside this feature-selection implementation. Calibration in `READER_fit` is a separate prediction step. |
+| Joint selection, Section 3.2 | [READER](../READER.m) and [READERalg1](../READERalg1.m) sort the rows of W by decreasing Euclidean norm. [READER_fit](../READER_fit.m) retains the first m indices before any classifier preprocessing. | The row penalty encourages small norms. The top-m rule enforces an exact input budget. W can remain dense. |
+| Unlabeled data and label structure, Eqs. (3)–(7) | [reader_graph](../internal/reader_graph.m) builds sparse unnormalized Laplacians. The feature graph uses all training inputs. Only labeled rows enter the label graph. [Graph tests](../tests/test_reader_graph.m) compare with direct distances. | Both graphs use a union of Euclidean neighbor lists, excluding self and preferring smaller indices on exact ties. Heat weights use exp(−distance²/σ²). The historical default is σ = √2. Set `sigma=1` for the paper. Cosine weights use binary label indicators, with zero weight for a zero vector. |
+| Joint ℓ₂,₁ loss and regularization | Both solvers start with identity weights. Each residual row of XW − V and each row of αW gets weight 1/(2√(squared norm + eps)). [Reference updates](../tests/test_reader_solver.m) check both graph terms, W, V, scores and objectives. | Large residuals receive less weight. The reported objective uses unsmoothed norms. Downweighting alone gives no guarantee of better test F1. |
+| Latent labels, Eq. (17) | [reader_prepare](../internal/reader_prepare.m) solves for V using the previous W, then solves for W using the new V. For γ = 0 it fixes V to the transposed indicator matrix as in Section 5.2. | The initial W is random by default in `READER`. [READER_select](../READER_select.m) uses a ridge start on centered label components and two updates. Its latent width is 90% of the label count rounded to at least one, which can equal the full count. |
+| Prediction, Section 5.1 | [BR](../func/BR.m) trains binary relevance SVMs on selected raw columns in the fixed-classifier comparisons. [Evaluation](../eval/Evaluation.m) returns Macro-F1 and Micro-F1. | The optional linear label-space extension in Eq. (8) is outside this feature-selection implementation. Calibration in `READER_fit` is a separate prediction step. |
 
-For an exact budget use `numFeatures`. The alternative `dim` rounds to the nearest column. Across 50 saved 60% models in the [two-seed benchmark](BENCHMARKS.md), passing only the selected columns to [READER_predict](READER_predict.m) gave identical labels and margins. Replacing every discarded column by −100 also left them unchanged. [test_READER](test_READER.m) checks both properties at multiple widths.
+For an exact budget use `numFeatures`. The alternative `dim` rounds to the nearest column. Across 50 saved 60% models in the [two-seed benchmark](BENCHMARKS.md), passing only the selected columns to [READER_predict](../READER_predict.m) gave identical labels and margins. Replacing every discarded column by −100 also left them unchanged. [test_READER](../test_READER.m) checks both properties at multiple widths.
 
 ## Normalization and convergence
 
-**Algorithm 1.** Let A = Wᵀ Xwᵀ Dx Xw W and B = Vᵀ Dy V. Eq. (7) requires A = B = I, so A + B = 2I. Eq. (13) instead requires A + B = I. The solver follows Eq. (13), computes the leading generalized eigenvectors of Eq. (15) and normalizes them in the joint metric. [Tests](tests/test_reader_alg1.m) check the explicit eigenproblem. `stats.normalization` reports Frobenius residuals for the joint and two separate conditions. The largest joint residual in the ten paired folds below was 3.51 × 10⁻¹⁵ or less. Neither separate condition held to that tolerance.
+**Algorithm 1.** Let A = Wᵀ Xwᵀ Dx Xw W and B = Vᵀ Dy V. Eq. (7) requires A = B = I, so A + B = 2I. Eq. (13) instead requires A + B = I. The solver follows Eq. (13), computes the leading generalized eigenvectors of Eq. (15) and normalizes them in the joint metric. [Tests](../tests/test_reader_alg1.m) check the explicit eigenproblem. `stats.normalization` reports Frobenius residuals for the joint and two separate conditions. The largest joint residual in the ten paired folds below was 3.51 × 10⁻¹⁵ or less. Neither separate condition held to that tolerance.
 
 **Algorithm 2.** Section 4.1 drops both constraints. With γ > 0 and free V, every term is nonnegative and W = V = 0 attains zero. This produces tied features. `stats.relaxedGap` reports the final objective above that minimum and is empty for fixed labels. The status `converged` only means the absolute change fell below `epsIt * max(1,abs(previous))`. The finite two-step preset does not require convergence.
 
@@ -28,7 +28,7 @@ All cells below use unweighted fold means of **Macro-F1 / Micro-F1**. The paired
 
 ### Solver comparison and objective traces
 
-[benchmark_claims](benchmark_claims.m) uses seed 32729, five folds, α = β = γ = σ = 1, five neighbors and a latent fraction of 0.3. Each solver takes five updates. CPU seconds are medians for ranking including graph construction, measured in alternating order on a shared host with GNU Octave 9.4 and one OpenBLAS thread.
+[benchmark_claims](../benchmarks/benchmark_claims.m) uses seed 32729, five folds, α = β = γ = σ = 1, five neighbors and a latent fraction of 0.3. Each solver takes five updates. CPU seconds are medians for ranking including graph construction, measured in alternating order on a shared host with GNU Octave 9.4 and one OpenBLAS thread.
 
 | Dataset | Algorithm 1 | Algorithm 2 | CPU seconds 1 / 2 |
 | --- | ---: | ---: | ---: |
@@ -41,7 +41,7 @@ The independent Figure 5 diagnostic uses all rows for training, half the groups 
 
 ### Ranking controls
 
-[benchmark_ablation](benchmark_ablation.m) holds the released preset fixed with seed 30817. Entries average five folds per dataset, giving Enron, Scene and Corel5k equal weight.
+[benchmark_ablation](../benchmarks/benchmark_ablation.m) holds the released preset fixed with seed 30817. Entries average five folds per dataset, giving Enron, Scene and Corel5k equal weight.
 
 | Ranking | Macro-F1 | Micro-F1 |
 | --- | ---: | ---: |
@@ -73,6 +73,7 @@ The fixed-classifier means fall below these published values. The calibrated mea
 Run from the repository root. The default calls check one fold on bundled Enron. The full calls below reproduce the solver and ablation protocols for one dataset. Repeat with the [other data files](BENCHMARKS.md#reproduce) for the reported aggregates.
 
 ```matlab
+setup_READER
 test_READER
 quick = benchmark_claims();
 control = benchmark_ablation();

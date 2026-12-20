@@ -46,8 +46,8 @@ Mean Macro-F1 increased on all five datasets. Mean Micro-F1 decreased on Corel5k
 
 - **Ranking.** The new preset uses Algorithm 2, α = 1, β = 0.1, γ = 0.1, k = 0.9, five neighbors and two updates. Ridge regression on the leading centered label components initializes W. Input columns are ordered by decreasing row norm of the updated W. The preset was chosen using a development sweep with split seed 2017 and a linear ridge proxy. The two reported split seeds were held out from this sweep.
 - **Optional search.** With `search = true`, a fixed BR classifier scores four candidates on a training-side holdout. Besides the preset, candidates use approximate lasso (γ = 0.1, k = 0.5, two updates), ridge (γ = 10, k = 0.5, two updates) and a random start (γ = 10, k = 0.1, eight updates). Positive `trials` adds Optuna TPE proposals. Python receives the seed and previous extra-trial validation scores. Neither optional mode is used for the new results above.
-- **Prediction.** [READER_fit](READER_fit.m) compares eight linear SVM settings after fixing the ranking. It first tests shared cutoffs with and without empty-set repair. [Calibration](private/reader_calibrate.m) may adjust a cutoff for labels with training frequencies below 1%, from 1% to below 5%, or at least 5%. Each band needs at least three seen labels and ten validation positives. An adjustment must improve mean validation F1 by more than 0.002. Refit uses all training rows and preserves the chosen label cutoffs.
-- **Implementation.** Blocked nearest-neighbor calculations exploit sparse indicators and exclude self-neighbors. Algorithm 2 skips intermediate objective products on fixed-budget calls that do not request diagnostics. [BR](func/BR.m) shares linear algebra across labels and uses sparse products for low-density data. Signed and indicator targets produce the same graph. Algorithm 1 retains the joint normalization in Eq. 13.
+- **Prediction.** [READER_fit](../READER_fit.m) compares eight linear SVM settings after fixing the ranking. It first tests shared cutoffs with and without empty-set repair. [Calibration](../internal/reader_calibrate.m) may adjust a cutoff for labels with training frequencies below 1%, from 1% to below 5%, or at least 5%. Each band needs at least three seen labels and ten validation positives. An adjustment must improve mean validation F1 by more than 0.002. Refit uses all training rows and preserves the chosen label cutoffs.
+- **Implementation.** Blocked nearest-neighbor calculations exploit sparse indicators and exclude self-neighbors. Algorithm 2 skips intermediate objective products on fixed-budget calls that do not request diagnostics. [BR](../func/BR.m) shares linear algebra across labels and uses sparse products for low-density data. Signed and indicator targets produce the same graph. Algorithm 1 retains the joint normalization in Eq. 13.
 
 ## Efficiency
 
@@ -74,9 +74,10 @@ The CSV uses `latest`, `random` and `all` for the fixed-classifier controls. `pr
 
 ## Reproduce
 
-[Enron](data/enron.mat) is bundled. For the other datasets, place [Scene](https://raw.githubusercontent.com/futuresun912/MLC_Matlab/23b28c2d93fed9125a1b094b3b4b9cbf27f15795/data/scene.mat), [Corel5k](https://raw.githubusercontent.com/futuresun912/MLC_Matlab/23b28c2d93fed9125a1b094b3b4b9cbf27f15795/data/corel5k.mat), [Emotions](https://raw.githubusercontent.com/futuresun912/MLC_Matlab/23b28c2d93fed9125a1b094b3b4b9cbf27f15795/data/emotions.mat) and [Yeast](https://raw.githubusercontent.com/futuresun912/MLC_Matlab/23b28c2d93fed9125a1b094b3b4b9cbf27f15795/data/yeast.mat) in `data/`. Run each dataset with both seeds.
+[Enron](../data/enron.mat) is bundled. For the other datasets, place [Scene](https://raw.githubusercontent.com/futuresun912/MLC_Matlab/23b28c2d93fed9125a1b094b3b4b9cbf27f15795/data/scene.mat), [Corel5k](https://raw.githubusercontent.com/futuresun912/MLC_Matlab/23b28c2d93fed9125a1b094b3b4b9cbf27f15795/data/corel5k.mat), [Emotions](https://raw.githubusercontent.com/futuresun912/MLC_Matlab/23b28c2d93fed9125a1b094b3b4b9cbf27f15795/data/emotions.mat) and [Yeast](https://raw.githubusercontent.com/futuresun912/MLC_Matlab/23b28c2d93fed9125a1b094b3b4b9cbf27f15795/data/yeast.mat) in `data/`. Start in the repository root and run each dataset with both seeds.
 
 ```matlab
+setup_READER
 file = 'data/enron.mat';
 for seed = [9127 20271]
     s = benchmark_features(file,1:5,seed);
