@@ -2,7 +2,9 @@
 
 [Paper](https://doi.org/10.1587/transinf.2017EDP7184) · [Benchmark function](benchmark_paper.m) · [Algorithm checks](CLAIMS.md) · [Feature selection experiments](BENCHMARKS.md)
 
-The study uses five of the six published datasets, three labeled fractions and 60% of the original features. Data availability determined coverage. All three fractions are reported for each dataset. It compares the same READER ranking with two prediction rules. The fixed classifier scores the selected features without classifier tuning. The calibrated classifier measures the full prediction pipeline.
+The study uses all six published datasets, three labeled fractions and 60% of the original features. All three fractions are reported for each dataset. It compares the same READER ranking with two prediction rules. The fixed classifier scores the selected features without classifier tuning. The calibrated classifier measures the full prediction pipeline.
+
+For a separate comparison of feature rankings at identical classifier settings, see [Ranking and stability](RANKING.md).
 
 ## Held-out results
 
@@ -25,14 +27,17 @@ Entries are **Macro-F1 / Micro-F1**, with equal weight per test fold. The labele
 | Tmc2007 | 10% | 0.468 / 0.607 | 0.48540 / 0.60712 | 0.55329 / 0.65282 |
 | Tmc2007 | 30% | 0.524 / 0.651 | 0.51710 / 0.64092 | 0.58606 / 0.68334 |
 | Tmc2007 | 50% | 0.531 / 0.671 | 0.52113 / 0.64821 | 0.59369 / 0.69228 |
+| Mirflickr | 10% | 0.067 / 0.182 | 0.11796 / 0.29785 | 0.31244 / 0.45275 |
+| Mirflickr | 30% | 0.055 / 0.160 | 0.11252 / 0.29036 | 0.32925 / 0.46778 |
+| Mirflickr | 50% | 0.053 / 0.145 | 0.11214 / 0.28977 | 0.33493 / 0.47018 |
 
 | Comparison | Higher Macro-F1 | Higher Micro-F1 | Both higher |
 | --- | ---: | ---: | ---: |
-| Fixed vs Table 2 | 3/15 | 2/15 | 1/15 |
-| Calibrated vs Table 2 | 15/15 | 15/15 | 15/15 |
-| Calibrated vs fixed on identical folds | 15/15 | 15/15 | 15/15 |
+| Fixed vs Table 2 | 6/18 | 5/18 | 4/18 |
+| Calibrated vs Table 2 | 18/18 | 18/18 | 18/18 |
+| Calibrated vs fixed on identical folds | 18/18 | 18/18 | 18/18 |
 
-Counts compare unrounded fold means with the published values at three decimals. A tie does not count as a win. Requiring a margin above 0.0005 on each metric gives 15 of 15 cases for the calibrated model.
+Counts compare unrounded fold means with the published values at three decimals. A tie does not count as a win. Requiring a margin above 0.0005 on each metric gives 18 of 18 cases for the calibrated model.
 
 Both predictors use the same labeled examples and the same selected columns within each fold. These paired gains reflect preprocessing, SVM settings and decision rules. They do not measure an improvement in feature ranking. The [preset development](BENCHMARKS.md#what-changed) used some of these datasets with a different seed. The original fold IDs are unavailable. This comparison does not establish statistical significance or reproduce the original hyperparameter search.
 
@@ -61,7 +66,7 @@ quick = benchmark_paper('data/enron.mat',1,42527,.30);
 
 Use the [Enron, Scene and Corel5k files](BENCHMARKS.md#reproduce). Save [Rcv1s1](https://raw.githubusercontent.com/ZesenChen/multi-label-dataset/5f20611a8d70aa0de7eb6edf6cf568d271ed0043/rcv1subset1_top944.mat) as `data/rcv1s1.mat`.
 
-For [Tmc2007](https://raw.githubusercontent.com/tsoumakas/mulan/43f6389095ad71984264db4387a8074b22bc7d4a/data/multi-label/tmc2007/tmc2007-500.arff), expand the sparse ARFF rows into a binary matrix with 522 columns. Store the first 500 columns as `data` and the transpose of the last 22 as `target` in `data/tmc2007.mat`. The file should contain 28,596 rows, 61,708 positive annotations and 1,341 distinct label sets. Other versions with the same dimensions can have different labels. This study excludes Mirflickr because the available input did not match the paper's feature and label definitions.
+For [Tmc2007](https://raw.githubusercontent.com/tsoumakas/mulan/43f6389095ad71984264db4387a8074b22bc7d4a/data/multi-label/tmc2007/tmc2007-500.arff), expand the sparse ARFF rows into a binary matrix with 522 columns. Store the first 500 columns as `data` and the transpose of the last 22 as `target` in `data/tmc2007.mat`. The file should contain 28,596 rows, 61,708 positive annotations and 1,341 distinct label sets. Other versions with the same dimensions can have different labels.
 
 The following conversion applies to the pinned sparse binary ARFF above (SHA-256 `3ea7e95dd80a78a3e7d521d77c3371bfef888da1d364b5a3bb71c7222ad7f013`). Run it once from the repository root after saving that file under `data/`. It writes `data/tmc2007.mat`.
 
@@ -80,3 +85,17 @@ target = binaryRows(:,501:end)';
 assert(nnz(target)==61708 && size(unique(target','rows'),1)==1341)
 save(fullfile('data','tmc2007.mat'),'data','target','-v7')
 ```
+
+## Mirflickr reconstruction
+
+Download the [Toronto MIRFlickr archive](https://www.cs.toronto.edu/~nitish/multimodal/flickr_data.tar.gz) from [Srivastava and Salakhutdinov](https://www.cs.toronto.edu/~nitish/multimodal/index.html). The [converter](prepare_mirflickr.py) requires Python 3.9 or later, NumPy and SciPy. It accepts the archive or an extracted directory containing `labels.npy` and `image/labelled`. It checks the numeric arrays against fixed digests and creates a new MAT file.
+
+```sh
+python3 prepare_mirflickr.py /path/to/flickr_data.tar.gz data/mirflickr.mat
+```
+
+```matlab
+study = benchmark_paper('data/mirflickr.mat');
+```
+
+We used the [150-dimensional MPEG-7 edge histogram](https://www.cs.toronto.edu/~nitish/multimodal/data/README.txt) and the 24 ordinary annotations. All 25,000 rows are included, even the 419 with no positive annotation. The data contain 92,902 positive entries and 2,880 distinct label sets. The two images with identical descriptors share a fold. The shape, label cardinality and density agree with Table 1. The paper does not identify the exact descriptor file or its checksum. Treat the unusually large difference from Table 2 as a comparison on a reconstruction. It cannot be attributed to an algorithm change alone.

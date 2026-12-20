@@ -8,6 +8,8 @@ function [idF,stats] = READER(Xw,X,Y,opts)
 %   maxIt=100 caps the number of updates. epsIt=1e-3, or 0 for fixed work.
 %   sigma=sqrt(2) reproduces the release heat width. Set sigma=1 for
 %   the paper convention. gamma=0 fits Y' directly without an embedding.
+%   ridgeScale multiplies ||X||_F^2/min(n,d) in the ridge start only.
+%   Default 0.1. The warm start does not change the READER objective.
 %   init='random' (default), 'ridge' or 'lasso'. An explicit W0 overrides
 %   init. Set seed for a repeatable random start without changing caller RNG.
 %   [order,stats] also returns W,V, scores, objective, status and iterations.

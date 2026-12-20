@@ -14,6 +14,7 @@ test_BR;
 test_reader_fit(withOptuna);
 test_reader_benchmark;
 testCalibration;
+testRidgeScale;
 testClaims;
 fprintf('READER tests passed.\n');
 end
@@ -78,6 +79,28 @@ ranked = READER_select(data(ablation.labeled,:),target(:,ablation.labeled), ...
 assert(isequal(ablation.columns(:,1),ranked(1:3)));
 assert(numel(ablation.permuted)==round(.2*numel(ablation.labeled)));
 testPaper(file,data,target);
+before = rng;
+b = benchmark_ranking(file,3,61937,.3,.6,true);
+assert(isequal(rng,before) && strcmp(saved,path));
+[auto,record] = READER_fit(data(b.labeled,:),target(:,b.labeled),data(b.unlabeled,:), ...
+    struct('seed',b.seed,'ridgeScale','auto'));
+assert(b.autoIndex==record.bestRank && numel(record.ranks)==2);
+assert(isequal(b.innerF1,[record.ranks.f1]));
+assert(isequal(b.columns(:,b.autoIndex),auto.columns));
+assert(isequal(b.validation,b.labeled(record.validation)));
+for j = 1:2
+    v = READER_select(data(b.labeled,:),target(:,b.labeled), ...
+        data(b.unlabeled,:),b.seed,b.scales(j));
+    assert(isequal(v,b.order(:,j)));
+end
+for j = 1:5
+    c = b.columns(:,j);
+    assert(numel(unique(c))==round(.6*size(data,2)));
+    fixed = BR(data(b.labeled,c),target(:,b.labeled),data(b.test,c));
+    assert(isequal(fixed>0,b.predictions(:,:,j)));
+    assert(isequal(b.metrics(:,j),Evaluation(fixed>0,b.truth)));
+end
+expectError(@() benchmark_ranking(file,1,61937,.3,0));
 disp('READER feature budgets and solver diagnostics passed.');
 end
 
@@ -126,4 +149,33 @@ r = reader_calibrate(scores,truth,train);
 assert(r.quality==1 && numel(r.threshold)==6);
 pred = reader_decide(scores,r.threshold,r.atLeastOne,any(train>0,2));
 assert(isequal(pred,truth));
+end
+
+function testRidgeScale()
+% The setting changes the warm start only. Verify both ridge solve shapes.
+rng(776,'twister');
+for d = [9 65]
+    X = randn(38,d);
+    U = randn(11,d);
+    Y = double(rand(4,38)>.55);
+    R = Y.';
+    lambda = sum(sum(X.^2))/min(size(X));
+    exact = (X.'*X+lambda*eye(d))\(X.'*R);
+    assert(norm(reader_proxy(X,R,'ridge',1)-exact,'fro')<1e-10);
+    [a,c] = READER_select(X,Y,U,61);
+    assert(isequal(a,READER_select(X,Y,U,61,.1)));
+    [b,q] = READER_select(X,Y,U,61,1);
+    assert(isequal(b,READER([X;U],X,Y,q)));
+    assert(isequal(b,READER_select(sparse(X),sparse(2*Y-1),sparse(U),61,1)));
+    [m,r] = READER_fit(X,Y,U,struct('ridgeScale',1,'seed',61));
+    assert(isequal(r.order,b) && isequal(m.ranking,q));
+    assert(isequal(c,rmfield(q,'ridgeScale')));
+    assert(isequal(m.columns,b(1:round(.6*d))));
+    [~,g] = READER_fit(X,Y,U,struct('ridgeScale',1,'seed',61,'search',true));
+    assert(g.ranks(1).options.ridgeScale==1);
+end
+for bad = {[],0,Inf,-1,1i,[1 2],'wrong'}
+    expectError(@() READER_select(X,Y,U,61,bad{1}));
+    expectError(@() READER_fit(X,Y,U,struct('ridgeScale',bad{1})));
+end
 end

@@ -5,7 +5,7 @@
 
 **Robust Semi-Supervised Multi-Label Dimension Reduction** ranks original input columns using labeled and unlabeled training rows. Compute one ranking, choose how many columns to retain, and use them with any classifier.
 
-[Table 2 comparison](PAPER.md) · [Paper claims and checks](CLAIMS.md) · [Results and protocol](BENCHMARKS.md) · [Fold-level data](benchmark_folds.csv) · [Original release](https://github.com/futuresun912/READER/tree/d678c9ba9c021d58a8dc588bd615e5c0a4599e63)
+[Table 2 comparison](PAPER.md) · [Ranking and stability](RANKING.md) · [Paper claims and checks](CLAIMS.md) · [Results and protocol](BENCHMARKS.md) · [Fold-level data](benchmark_folds.csv) · [Original release](https://github.com/futuresun912/READER/tree/d678c9ba9c021d58a8dc588bd615e5c0a4599e63)
 
 ## Quick start
 
@@ -59,11 +59,15 @@ Z = Xtest(:,model.columns);
 [pred,scores] = READER_predict(model,Z,'selected');
 ```
 
+Use `opts.ridgeScale = 1` for stronger shrinkage at initialization or `opts.ridgeScale = 'auto'` to choose between 0.1 and 1 using only the inner training split and its validation groups. The default remains 0.1. See [the fixed-classifier test](RANKING.md).
+
 Set `opts.search = true` to compare four ranking configurations using a fixed classifier before calibration. For additional Optuna proposals, set `opts.trials = 5` and install `optuna==4.5.0` for `python3` (`python` on Windows). Run `test_READER(true)` to check the optional bridge.
 
 ## Results at a glance
 
-With fixed linear SVMs, the new ranking improved both mean F1 measures over the previous release in 14 of 15 dataset and feature-budget combinations. Corel5k at 60% was the exception. At 30%, the average gains over the previous ranking reselected for that budget were 0.0065 Macro-F1 and 0.0074 Micro-F1. See [the paired comparisons](BENCHMARKS.md) for full-feature controls, timing and limitations.
+On the [six original datasets](PAPER.md), both mean F1 metrics exceeded the published values in 18 of 18 settings with calibration and 4 of 18 with a fixed classifier. These are new grouped splits. Mirflickr uses reconstructed inputs.
+
+In an earlier study with fixed linear SVMs, the two-update preset improved both mean F1 measures over the previous release in 14 of 15 dataset and feature-budget combinations. Corel5k at 60% was the exception. At 30%, the average gains over the previous ranking reselected for that budget were 0.0065 Macro-F1 and 0.0074 Micro-F1. See [the paired comparisons](BENCHMARKS.md) for full-feature controls, timing and limitations.
 
 ## Code guide
 
@@ -72,6 +76,7 @@ With fixed linear SVMs, the new ranking improved both mean F1 measures over the 
 | [READER](READER.m) · [READERalg1](READERalg1.m) | Algorithm 2 with configurable initialization and checkpoints, or Algorithm 1 with the joint constraint |
 | [READER_fit](READER_fit.m) · [READER_predict](READER_predict.m) | Train once and predict on unseen rows |
 | [benchmark_features](benchmark_features.m) | Compare ranked prefixes with random subsets and all columns |
+| [benchmark_ranking](benchmark_ranking.m) | Compare two ridge starts and three random subsets with the same classifier |
 | [benchmark_paper](benchmark_paper.m) | Compare fixed and calibrated predictions using 60% of features at three labeled fractions |
 | [benchmark_claims](benchmark_claims.m) · [benchmark_ablation](benchmark_ablation.m) | Check solver constraints, objective traces and feature ranking controls |
 | [benchmark_reader](benchmark_reader.m) · [benchmark_speed](benchmark_speed.m) | Compare prediction workflows or time the original solver |
