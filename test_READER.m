@@ -77,7 +77,32 @@ ranked = READER_select(data(ablation.labeled,:),target(:,ablation.labeled), ...
     data(ablation.unlabeled,:),ablation.seed);
 assert(isequal(ablation.columns(:,1),ranked(1:3)));
 assert(numel(ablation.permuted)==round(.2*numel(ablation.labeled)));
+testPaper(file,data,target);
 disp('READER feature budgets and solver diagnostics passed.');
+end
+
+function testPaper(file,data,target)
+before = rng;
+saved = path;
+study = benchmark_paper(file,[2 4],42527,[.3 .5]);
+assert(isequal(before,rng) && strcmp(saved,path));
+assert(isequal(size(study),[2 2]));
+for j = 1:size(study,2)
+    a = study(1,j);
+    b = study(2,j);
+    assert(isequal(a.test,b.test) && all(ismember(a.labeled,b.labeled)));
+end
+for k = 1:numel(study)
+    s = study(k);
+    assert(isequal(sort([s.innerTrain;s.validation]),s.labeled));
+    assert(isequal(sort([s.labeled;s.unlabeled;s.test]),(1:size(data,1))'));
+    assert(numel(s.columns)==round(.60*size(data,2)));
+    assert(isequal(s.truth,target(:,s.test)>0));
+    fixed = BR(data(s.labeled,s.columns),target(:,s.labeled),data(s.test,s.columns));
+    assert(isequal(fixed>0,s.fixed));
+    assert(isequal(s.metrics,[Evaluation(s.fixed,s.truth),Evaluation(s.calibrated,s.truth)]));
+end
+expectError(@() benchmark_paper(file,1,42527,[.1 .1]));
 end
 
 function expectError(call)
