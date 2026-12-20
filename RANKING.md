@@ -49,3 +49,20 @@ disp(s.metrics(:,s.autoIndex))
 ```
 
 The table compares fixed choices. It uses neither automatic selection nor classifier calibration. The [paper comparison](PAPER.md) uses a different seed and the default scale.
+
+## Automatic selection and a second partition
+
+The optional inner comparison used the same six datasets, seed 61937 and fixed outer classifier. The validation fold chose scale 1 in 21 of 30 cases. That mean gain was **0.00128 Macro-F1 and 0.00353 Micro-F1** over always using scale 0.1. Both scores improved on Enron and Tmc2007. Scene lost on both. Corel5k and Rcv1s1 traded lower Macro-F1 for higher Micro-F1, and Mirflickr kept the default on every fold.
+
+The last three columns below use the earlier seed 42527. They compare a fixed scale of 1 against 0.1 under three labeled fractions. They reuse the [Table 2 partitions](PAPER.md) and the same fixed classifier. All changes are **Macro-F1 / Micro-F1** relative to the matching scale 0.1 run. No classifier calibration is used.
+
+| Dataset | Auto at 30%, seed 61937 | 10%, seed 42527 | 30%, seed 42527 | 50%, seed 42527 |
+| --- | ---: | ---: | ---: | ---: |
+| Enron | +0.00140 / +0.00360 | -0.00017 / -0.00060 | -0.00047 / +0.00153 | +0.00157 / +0.00227 |
+| Scene | -0.00179 / -0.00097 | +0.00881 / +0.01013 | -0.00531 / -0.00469 | +0.00259 / +0.00294 |
+| Corel5k | -0.00060 / +0.00236 | +0.00037 / -0.00141 | -0.00010 / +0.00354 | +0.00190 / +0.00297 |
+| Rcv1s1 | -0.00063 / +0.00727 | -0.00272 / -0.00356 | +0.00170 / +0.00625 | +0.00753 / +0.00959 |
+| Tmc2007 | +0.00933 / +0.00892 | +0.00610 / +0.00545 | +0.00738 / +0.00792 | +0.00861 / +0.00845 |
+| Mirflickr | +0.00000 / +0.00000 | -0.00285 / -0.00394 | -0.00146 / -0.00221 | -0.00093 / -0.00148 |
+
+The stronger fixed start improved both means in 9 of 18 settings on this second partition. Mirflickr was worse at all three rates. This mixed result is why both stronger shrinkage and automatic selection are optional. Pass 42527 and the desired labeled fraction to the benchmark to reproduce each comparison.

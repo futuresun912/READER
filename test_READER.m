@@ -101,6 +101,10 @@ for j = 1:5
     assert(isequal(b.metrics(:,j),Evaluation(fixed>0,b.truth)));
 end
 expectError(@() benchmark_ranking(file,1,61937,.3,0));
+expectError(@() benchmark_ranking(file,1,61937,.3,.6,2));
+expectError(@() benchmark_ranking(file,1,61937,.3,.6,[false true]));
+plain = benchmark_ranking(file,3);
+assert(~isfield(plain,'autoIndex') && isequal(plain.predictions,b.predictions));
 disp('READER feature budgets and solver diagnostics passed.');
 end
 

@@ -14,7 +14,9 @@ if nargin<3, seed = 61937; end
 if nargin<4, rate = .30; end
 if nargin<5, budget = .60; end
 if nargin<6, withAuto = false; end
-validateattributes(withAuto,{'logical','numeric'},{'scalar','real','integer','>=',0,'<=',1});
+if ~(islogical(withAuto) && isscalar(withAuto))
+    validateattributes(withAuto,{'numeric'},{'scalar','real','integer','>=',0,'<=',1});
+end
 validateattributes(budget,{'numeric'},{'scalar','real','positive','<=',1});
 validateattributes(seed,{'numeric'},{'scalar','real','integer','>=',0,'<=',2^32-2006});
 saved = path;
