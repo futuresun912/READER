@@ -3,8 +3,8 @@ function study = benchmark_paper(file,folds,seed,rates)
 %   s = benchmark_paper('data/enron.mat') runs grouped five-fold evaluation
 %   at 10%, 30% and 50% labeled training groups, retaining 60% of features.
 %   Optional arguments select folds (1:5), seed (42527) and rates.
-%   Each row of s is one rate and each column one fold. See PAPER.md.
-if nargin<1, file = fullfile(fileparts(mfilename('fullpath')),'data','enron.mat'); end
+%   Each row of s is one rate and each column one fold. See docs/PAPER.md.
+if nargin<1, file = fullfile(fileparts(fileparts(mfilename('fullpath'))),'data','enron.mat'); end
 if nargin<2, folds = 1:5; end
 if nargin<3, seed = 42527; end
 if nargin<4, rates = [0.1 0.3 0.5]; end
@@ -15,7 +15,7 @@ end
 saved = path;
 state = rng;
 restore = onCleanup(@() restoreSession(saved,state)); %#ok<NASGU>
-root = fileparts(mfilename('fullpath'));
+root = fileparts(fileparts(mfilename('fullpath')));
 addpath(fullfile(root,'func'),fullfile(root,'eval'));
 records = cell(numel(rates),numel(folds));
 for j = 1:numel(rates)

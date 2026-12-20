@@ -2,9 +2,9 @@ function study = benchmark_claims(file,mode)
 %BENCHMARK_CLAIMS Check the two solvers and trace the relaxed objective.
 %   benchmark_claims() runs a quick check on the bundled Enron dataset.
 %   study = benchmark_claims('data/enron.mat','full') runs five paired
-%   folds and a separate optimization trace on all rows. See CLAIMS.md.
+%   folds and a separate optimization trace on all rows. See docs/CLAIMS.md.
 %   Only the paired folds measure held-out predictive performance.
-root = fileparts(mfilename('fullpath'));
+root = fileparts(fileparts(mfilename('fullpath')));
 if nargin<1, file = fullfile(root,'data','enron.mat'); end
 if nargin<2, mode = 'quick'; end
 if isa(mode,'string') && isscalar(mode), mode = char(mode); end
