@@ -114,3 +114,17 @@ The original third-party code in `func/dr` and `func/liblinear` is retained for 
 ## Citation
 
 Lu Sun, Mineichi Kudo and Keigo Kimura. [READER: Robust Semi-Supervised Multi-Label Dimension Reduction](https://doi.org/10.1587/transinf.2017EDP7184). *IEICE Transactions on Information and Systems*, E100-D(10), 2597–2604, 2017.
+
+```bibtex
+@article{sun2017reader,
+  author  = {Sun, Lu and Kudo, Mineichi and Kimura, Keigo},
+  title   = {{READER}: Robust Semi-Supervised Multi-Label Dimension Reduction},
+  journal = {IEICE Transactions on Information and Systems},
+  year    = {2017},
+  volume  = {E100-D},
+  number  = {10},
+  pages   = {2597--2604},
+  doi     = {10.1587/transinf.2017EDP7184},
+  url     = {https://doi.org/10.1587/transinf.2017EDP7184}
+}
+```
